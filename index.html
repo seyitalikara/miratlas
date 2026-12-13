@@ -174,13 +174,18 @@ blockquote small{display:block;font:13px Inter,sans-serif;color:var(--mute);marg
    ===================================================================== */
 const CONFIG = {
   // Google Cloud'dan alınan Maps JavaScript API anahtarı. Boşsa ücretsiz OpenStreetMap kullanılır.
-  GOOGLE_MAPS_API_KEY: "",
+  GOOGLE_MAPS_API_KEY: "AIzaSyD8ElhvbVIzDUhURiz8ZmsmyXsI_6IuV0Q",
 
   // Firebase proje ayarları (Firebase konsolu > Proje ayarları > Web uygulaması). null ise DEMO modu.
-  FIREBASE: null,
-  /* örnek:
-  FIREBASE: { apiKey:"...", authDomain:"proje.firebaseapp.com", projectId:"proje", appId:"..." },
-  */
+  // FIREBASE: null,
+  FIREBASE: {
+  apiKey: "AIzaSyDPoXXNHCmK0u8XqHoa878KekVhzp9EuKc",
+  authDomain: "miras-atlas.firebaseapp.com",
+  projectId: "miras-atlas",
+  storageBucket: "miras-atlas.firebasestorage.app",
+  messagingSenderId: "164417463456",
+  appId: "1:164417463456:web:3ed5f58753d8123cfb55c5"
+},
 
   // Yönetici e-postaları (Firebase Authentication'da oluşturduğunuz kullanıcılar).
   // Birden fazla yönetici için: ["ben@ornek.com", "arkadasim@ornek.com"]
