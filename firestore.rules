@@ -1,0 +1,35 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // !!! Kendi yönetici e-postanızı yazın (sitedeki CONFIG.ADMIN_EMAIL ile aynı)
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email == 'yonetici@ornek.com';
+    }
+
+    // Kişiler: herkes okur, yalnızca yönetici ekler / düzenler / siler
+    match /kisiler/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Ziyaretçi fotoğrafları
+    match /fotolar/{id} {
+      // Herkes yalnızca onaylıları görür; yönetici hepsini
+      allow read: if resource.data.durum == 'onayli' || isAdmin();
+
+      // Herkes gönderebilir ama yalnızca "bekliyor" durumunda ve sınırlı boyutta
+      allow create: if request.resource.data.keys().hasOnly(['kisiId','ad','not','foto','durum','tarih'])
+        && request.resource.data.durum == 'bekliyor'
+        && request.resource.data.kisiId is string && request.resource.data.kisiId.size() < 100
+        && request.resource.data.ad is string && request.resource.data.ad.size() <= 60
+        && request.resource.data.not is string && request.resource.data.not.size() <= 200
+        && request.resource.data.foto is string && request.resource.data.foto.size() < 900000
+        && request.resource.data.foto.matches('^data:image/jpeg;base64,.*');
+
+      // Onaylama / silme yalnızca yönetici
+      allow update, delete: if isAdmin();
+    }
+  }
+}
