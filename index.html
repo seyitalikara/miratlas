@@ -172,19 +172,25 @@ blockquote small{display:block;font:13px Inter,sans-serif;color:var(--mute);marg
    ===================================================================== */
 const CONFIG = {
   // Google Cloud'dan alınan Maps JavaScript API anahtarı. Boşsa ücretsiz OpenStreetMap kullanılır.
-  GOOGLE_MAPS_API_KEY: "",
+  GOOGLE_MAPS_API_KEY: "AIzaSyD8ElhvbVIzDUhURiz8ZmsmyXsI_6IuV0Q",
 
   // Firebase proje ayarları (Firebase konsolu > Proje ayarları > Web uygulaması). null ise DEMO modu.
-  FIREBASE: null,
-  /* örnek:
-  FIREBASE: { apiKey:"...", authDomain:"proje.firebaseapp.com", projectId:"proje", appId:"..." },
-  */
+  // FIREBASE: null,
+  FIREBASE: {
+  apiKey: "AIzaSyDPoXXNHCmK0u8XqHoa878KekVhzp9EuKc",
+  authDomain: "miras-atlas.firebaseapp.com",
+  projectId: "miras-atlas",
+  storageBucket: "miras-atlas.firebasestorage.app",
+  messagingSenderId: "164417463456",
+  appId: "1:164417463456:web:3ed5f58753d8123cfb55c5"
+},
+  
 
   // Yönetici e-postası (Firebase Authentication'da oluşturduğunuz kullanıcı)
-  ADMIN_EMAIL: "",
+  ADMIN_EMAIL: "efsane.seyit.ali@gmail.com",
 
   // Demo modunda yönetici şifresi (Firebase yokken)
-  DEMO_ADMIN_SIFRE: "admin123",
+  DEMO_ADMIN_SIFRE: "123456789aA!",
 
   // İsteğe bağlı: yeni fotoğraf gelince e-posta bildirimi (EmailJS, ücretsiz katman)
   EMAILJS: { serviceId:"", templateId:"", publicKey:"" }
