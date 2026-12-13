@@ -22,3 +22,5 @@ Tüm ayarlar `index.html` dosyasının başındaki `CONFIG` bölümündedir:
 `firestore.rules` dosyası Firestore güvenlik kurallarıdır. İçindeki e-posta adresini kendi adresinizle değiştirip Firebase konsolundaki **Firestore > Rules** sekmesine yapıştırın.
 
 Not: Firebase yapılandırması ve kısıtlanmış Google Maps anahtarı herkese açık olacak şekilde tasarlanmıştır. Güvenliği Firestore kuralları ve anahtarın alan adı kısıtlaması sağlar.
+
+giriş linki: https://seyitalikara.github.io/miratlas
