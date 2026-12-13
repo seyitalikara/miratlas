@@ -48,6 +48,7 @@ header p{margin:2px 0 0;opacity:.9;max-width:62ch;font-size:15px}
 <header>
  <div><h1>Miratlas</h1><p>Tarihe iz bırakmış insanların mezarları, türbeleri ve kümbetleri.</p></div>
  <div class="hb">
+  <button class="btn" id="suggestBtn">Kişi öner</button>
   <button class="btn" id="routeBtn" aria-pressed="false">Şehir rotası</button>
   <button class="btn" id="adminBtn">Yönetici paneli<span class="badge" id="badge" hidden>0</span></button>
  </div>
@@ -152,7 +153,7 @@ blockquote small{display:block;font:13px Inter,sans-serif;color:var(--mute);marg
 .form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
 .form label{display:grid;gap:4px;font-size:14px;font-weight:500}
 .form .full{grid-column:1/-1}
-#pick{height:280px;border-radius:12px;border:1px solid var(--line)}
+.pick{height:280px;border-radius:12px;border:1px solid var(--line)}
 .tagpick{display:flex;flex-wrap:wrap;gap:6px}
 .pend{display:grid;grid-template-columns:140px minmax(0,1fr);gap:12px;padding:12px;border:1px solid var(--line);border-radius:12px;margin-bottom:10px}
 .pend img{width:140px;height:105px;object-fit:cover;border-radius:8px}
@@ -162,6 +163,7 @@ blockquote small{display:block;font:13px Inter,sans-serif;color:var(--mute);marg
 @media(max-width:600px){.form{grid-template-columns:1fr}.pend{grid-template-columns:1fr}}
 </style>
 <div class="modal" id="admin" role="dialog" aria-modal="true" aria-label="Yönetici paneli"><div class="dl"><button class="x" data-close="admin" aria-label="Kapat">×</button><div class="adm" id="abox"></div></div></div>
+<div class="modal" id="suggest" role="dialog" aria-modal="true" aria-label="Kişi öner"><div class="dl"><button class="x" data-close="suggest" aria-label="Kapat">×</button><div class="adm" id="sbox"></div></div></div>
 <div id="toast" role="status"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -172,25 +174,21 @@ blockquote small{display:block;font:13px Inter,sans-serif;color:var(--mute);marg
    ===================================================================== */
 const CONFIG = {
   // Google Cloud'dan alınan Maps JavaScript API anahtarı. Boşsa ücretsiz OpenStreetMap kullanılır.
-  GOOGLE_MAPS_API_KEY: "AIzaSyD8ElhvbVIzDUhURiz8ZmsmyXsI_6IuV0Q",
+  GOOGLE_MAPS_API_KEY: "",
 
   // Firebase proje ayarları (Firebase konsolu > Proje ayarları > Web uygulaması). null ise DEMO modu.
-  // FIREBASE: null,
-  FIREBASE: {
-  apiKey: "AIzaSyDPoXXNHCmK0u8XqHoa878KekVhzp9EuKc",
-  authDomain: "miras-atlas.firebaseapp.com",
-  projectId: "miras-atlas",
-  storageBucket: "miras-atlas.firebasestorage.app",
-  messagingSenderId: "164417463456",
-  appId: "1:164417463456:web:3ed5f58753d8123cfb55c5"
-},
-  
+  FIREBASE: null,
+  /* örnek:
+  FIREBASE: { apiKey:"...", authDomain:"proje.firebaseapp.com", projectId:"proje", appId:"..." },
+  */
 
-  // Yönetici e-postası (Firebase Authentication'da oluşturduğunuz kullanıcı)
-  ADMIN_EMAIL: "efsane.seyit.ali@gmail.com",
+  // Yönetici e-postaları (Firebase Authentication'da oluşturduğunuz kullanıcılar).
+  // Birden fazla yönetici için: ["ben@ornek.com", "arkadasim@ornek.com"]
+  // Aynı listeyi firestore.rules dosyasına da yazın.
+  ADMIN_EMAILS: ["efsane.seyit.ali@gmail.com","drseyitalikara@gmail.com"],
 
   // Demo modunda yönetici şifresi (Firebase yokken)
-  DEMO_ADMIN_SIFRE: "admin",
+  DEMO_ADMIN_SIFRE: "admin123",
 
   // İsteğe bağlı: yeni fotoğraf gelince e-posta bildirimi (EmailJS, ücretsiz katman)
   EMAILJS: { serviceId:"", templateId:"", publicKey:"" }
@@ -290,13 +288,14 @@ function bearing(a,b){const r=x=>x*Math.PI/180,y=Math.sin(r(b.lng-a.lng))*Math.c
 function shrink(file,max=1000,q=.75){return new Promise((ok,no)=>{if(!file)return no(new Error("Dosya yok"));const r=new FileReader();r.onerror=no;r.onload=()=>{const im=new Image();im.onerror=()=>no(new Error("Görsel okunamadı"));im.onload=()=>{const s=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext("2d").drawImage(im,0,0,c.width,c.height);ok(c.toDataURL("image/jpeg",q))};im.src=r.result};r.readAsDataURL(file)})}
 
 /* ===================== VERİ KATMANI ===================== */
+const ADMINS=[...(CONFIG.ADMIN_EMAILS||[]),CONFIG.ADMIN_EMAIL].filter(Boolean).map(tr);
 function demoDB(){
- const K="tm-db-v1";let st=null;try{st=JSON.parse(localStorage.getItem(K))}catch(e){}st=st||{kisiler:{},fotolar:{}};
- const sub={k:[],f:[],a:[]};let admin=false;try{admin=sessionStorage.getItem("tm-admin")==="1"}catch(e){}
+ const K="tm-db-v1";let st=null;try{st=JSON.parse(localStorage.getItem(K))}catch(e){}st=st||{kisiler:{},fotolar:{}};st.oneriler=st.oneriler||{};
+ const sub={k:[],f:[],a:[],o:[]};let admin=false;try{admin=sessionStorage.getItem("tm-admin")==="1"}catch(e){}
  const save=()=>{try{localStorage.setItem(K,JSON.stringify(st));return true}catch(e){toast("Tarayıcı depolama alanı doldu.");return false}};
- const fk=()=>sub.k.forEach(f=>f(Object.values(st.kisiler))),ff=()=>sub.f.forEach(f=>f(Object.values(st.fotolar))),fa=()=>sub.a.forEach(f=>f(admin));
+ const fk=()=>sub.k.forEach(f=>f(Object.values(st.kisiler))),ff=()=>sub.f.forEach(f=>f(Object.values(st.fotolar))),fa=()=>sub.a.forEach(f=>f(admin)),fo=()=>sub.o.forEach(f=>f(Object.values(st.oneriler)));
  const watch=pred=>cb=>{const g=l=>cb(l.filter(pred));sub.f.push(g);g(Object.values(st.fotolar));return()=>sub.f.splice(sub.f.indexOf(g),1)};
- addEventListener("storage",e=>{if(e.key===K){try{st=JSON.parse(e.newValue)||st}catch(x){}fk();ff()}});
+ addEventListener("storage",e=>{if(e.key===K){try{st=JSON.parse(e.newValue)||st}catch(x){}fk();ff();fo()}});
  return{mode:"demo",
   onPeople(cb){sub.k.push(cb);cb(Object.values(st.kisiler))},
   savePerson(p){st.kisiler[p.id]=p;save();fk();return Promise.resolve()},
@@ -305,6 +304,9 @@ function demoDB(){
   addPhoto(ph){const id="f"+Date.now();st.fotolar[id]={...ph,id,durum:"bekliyor",tarih:Date.now()};if(!save()){delete st.fotolar[id];return Promise.reject(new Error("Yer yok"))}ff();return Promise.resolve()},
   setPhoto(id,d){if(st.fotolar[id])st.fotolar[id].durum=d;save();ff();return Promise.resolve()},
   delPhoto(id){delete st.fotolar[id];save();ff();return Promise.resolve()},
+  onSuggestions(cb){sub.o.push(cb);cb(Object.values(st.oneriler));return()=>sub.o.splice(sub.o.indexOf(cb),1)},
+  addSuggestion(o){const id="o"+Date.now();st.oneriler[id]={...o,id,durum:"bekliyor",tarih:Date.now()};if(!save()){delete st.oneriler[id];return Promise.reject(new Error("Tarayıcı depolama alanı doldu"))}fo();return Promise.resolve()},
+  delSuggestion(id){delete st.oneriler[id];save();fo();return Promise.resolve()},
   login(e,pw){if(pw===CONFIG.DEMO_ADMIN_SIFRE){admin=true;try{sessionStorage.setItem("tm-admin","1")}catch(x){}fa();return Promise.resolve()}return Promise.reject(new Error("Şifre hatalı"))},
   logout(){admin=false;try{sessionStorage.removeItem("tm-admin")}catch(x){}fa();return Promise.resolve()},
   onAuth(cb){sub.a.push(cb);cb(admin)}};
@@ -322,9 +324,12 @@ function fireDB(){
   addPhoto(ph){return F().add({...ph,durum:"bekliyor",tarih:Date.now()})},
   setPhoto(id,d){return F().doc(id).update({durum:d})},
   delPhoto(id){return F().doc(id).delete()},
+  onSuggestions(cb){return fs.collection("oneriler").onSnapshot(list(cb),err)},
+  addSuggestion(o){return fs.collection("oneriler").add({...o,durum:"bekliyor",tarih:Date.now()})},
+  delSuggestion(id){return fs.collection("oneriler").doc(id).delete()},
   login(e,p){return au.signInWithEmailAndPassword(e,p)},
   logout(){return au.signOut()},
-  onAuth(cb){au.onAuthStateChanged(u=>{const ok=!!u&&(!CONFIG.ADMIN_EMAIL||tr(u.email)===tr(CONFIG.ADMIN_EMAIL));if(u&&!ok){toast("Bu hesap yönetici değil.");au.signOut()}cb(ok)})}};
+  onAuth(cb){au.onAuthStateChanged(u=>{const ok=!!u&&ADMINS.includes(tr(u.email));if(u&&!ok){toast("Bu hesap yönetici değil.");au.signOut()}cb(ok)})}};
 }
 function hata(x){const c=(x&&x.code)||"";const m={
  "auth/invalid-credential":"E-posta veya şifre hatalı.","auth/wrong-password":"E-posta veya şifre hatalı.","auth/user-not-found":"E-posta veya şifre hatalı.",
@@ -332,9 +337,9 @@ function hata(x){const c=(x&&x.code)||"";const m={
  "auth/unauthorized-domain":"Bu alan adı Firebase'de yetkili değil. Authentication > Settings > Authorized domains bölümüne ekleyin.",
  "auth/operation-not-allowed":"E-posta/Şifre girişi Firebase'de açık değil.","auth/network-request-failed":"İnternet bağlantısı yok.",
  "permission-denied":"Yetki yok. Firestore kurallarını ve yönetici e-postasını kontrol edin."}[c];return m||(x&&x.message)||"Bilinmeyen hata"}
-function notifyByEmail(p,ph){const e=CONFIG.EMAILJS;if(!e||!e.serviceId)return;
+function notifyByEmail(konu,kisi,gonderen,not){const e=CONFIG.EMAILJS;if(!e||!e.serviceId)return;
  fetch("https://api.emailjs.com/api/v1.0/email/send",{method:"POST",headers:{"Content-Type":"application/json"},
-  body:JSON.stringify({service_id:e.serviceId,template_id:e.templateId,user_id:e.publicKey,template_params:{kisi:p.ad,gonderen:ph.ad||"Ziyaretçi",not:ph.not||"",to_email:CONFIG.ADMIN_EMAIL}})}).catch(()=>{})}
+  body:JSON.stringify({service_id:e.serviceId,template_id:e.templateId,user_id:e.publicKey,template_params:{konu,kisi,gonderen:gonderen||"Ziyaretçi",not:not||"",to_email:ADMINS.join(",")}})}).catch(()=>{})}
 
 /* ===================== HARİTA ADAPTÖRÜ (Google veya Leaflet) ===================== */
 const isG=()=>!!(window.google&&google.maps&&google.maps.Map);
@@ -428,7 +433,7 @@ function openDetail(id){
  </div>
  <div class="bd">
   <div>
-   <h3>Hakkında</h3><p>${esc(p.ozet)}</p>${p.ekstra?`<p class="sub">${esc(p.ekstra)}</p>`:""}
+   <h3>Hakkında</h3><p>${esc(p.ozet)}</p>${p.ekstra?`<p class="sub">${esc(p.ekstra)}</p>`:""}${p.kaynak?`<p class="sub">Kaynak: ${esc(p.kaynak)}</p>`:""}
    ${p.eserler.length?`<h3>Önemli eserleri</h3><ul>${p.eserler.map(e=>`<li>${esc(e)}</li>`).join("")}</ul>`:""}
    ${p.savaslar.length?`<h3>Savaşları</h3><ul>${p.savaslar.map(e=>`<li>${esc(e)}</li>`).join("")}</ul>`:""}
   </div>
@@ -471,7 +476,7 @@ function renderGallery(){
 async function sendPhoto(e,p){
  e.preventDefault();const f=e.target,b=f.querySelector("button");b.disabled=true;b.textContent="Gönderiliyor…";
  try{const foto=await shrink(f.foto.files[0],1000,.72);const ph={kisiId:p.id,ad:f.ad.value.trim().slice(0,60),not:f.not.value.trim().slice(0,200),foto};
-  await db.addPhoto(ph);notifyByEmail(p,ph);f.reset();toast("Teşekkürler! Fotoğrafınız onaya gönderildi.")}
+  await db.addPhoto(ph);notifyByEmail("Yeni ziyaretçi fotoğrafı",p.ad,ph.ad,ph.not);f.reset();toast("Teşekkürler! Fotoğrafınız onaya gönderildi.")}
  catch(x){toast("Gönderilemedi: "+hata(x))}
  b.disabled=false;b.textContent="Fotoğrafı gönder";
 }
@@ -518,107 +523,159 @@ function setRoute(on){
  renderList();
 }
 
+/* ===================== KİŞİ FORMU (yönetici ve ziyaretçi ortak) ===================== */
+let atab="bildirim",editing=null,draft=null,draftSid=null,sugg=[],unSug=null;
+const LL=/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/;
+const clip=(v,n)=>String(v??"").trim().slice(0,n);
+const newId=ad=>(slug(ad)||"kisi")+"-"+Date.now().toString(36).slice(-5);
+const blank=()=>({etiket:[],eserler:[],savaslar:[]});
+function formHTML(p,pub){
+ const ts=tags(),cities=Object.keys(cityGroups()),et=arr(p.etiket);
+ return `<form class="form pform">
+  <label>Ad *<input name="ad" required maxlength="120" value="${esc(p.ad)}"></label>
+  <label>Asıl adı<input name="asil" maxlength="120" value="${esc(p.asil)}"></label>
+  <label>Yaşadığı yıllar<input name="yil" maxlength="60" placeholder="1207 – 1273" value="${esc(p.yil)}"></label>
+  <label>Şehir (rota grubu) *<input name="il" required maxlength="60" list="iller${pub?"P":""}" placeholder="Ör. İstanbul" value="${esc(p.il)}"><datalist id="iller${pub?"P":""}">${cities.map(c=>`<option value="${esc(c)}">`).join("")}</datalist></label>
+  <div class="full"><div style="font-size:14px;font-weight:500;margin-bottom:4px">Etiketler</div>
+   <div class="tagpick">${ts.map(t=>`<label class="chip" style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="tg" value="${esc(t)}" style="width:auto" ${et.includes(t)?"checked":""}>${esc(t)}</label>`).join("")}</div>
+   <input name="yeniEtiket" maxlength="120" placeholder="Yeni etiketler (virgülle ayırın): Hattat, Tarihçi" style="margin-top:8px"></div>
+  <label>Mezar / türbe adı *<input name="mekan" required maxlength="200" value="${esc(p.mekan)}"></label>
+  <label>Adres / semt<input name="sehir" maxlength="200" value="${esc(p.sehir)}"></label>
+  <div class="full"><div style="font-size:14px;font-weight:500;margin-bottom:4px">Konum * <span class="sub">— haritaya tıklayın veya Google Maps'ten kopyaladığınız koordinatı yapıştırın</span></div>
+   <div class="pick"></div>
+   <input name="ll" placeholder="41.0152, 28.9593" style="margin-top:8px" value="${p.lat!=null?esc(p.lat+", "+p.lng):""}"></div>
+  <label class="full">Mezar fotoğrafı ${safeImg(p.gorsel)?`<span class="sub">(mevcut fotoğraf korunur; yenisini seçerseniz değişir)</span>`:""}<input name="foto" type="file" accept="image/*"></label>
+  <label>Meşhur söz / beyit<textarea name="soz" rows="2" maxlength="500">${esc(p.soz)}</textarea></label>
+  <label>Söz hakkında not<input name="sozNot" maxlength="200" placeholder="Ör. Ona atfedilir." value="${esc(p.sozNot)}"></label>
+  <label class="full">Kısa hayatı<textarea name="ozet" rows="3" maxlength="2000">${esc(p.ozet)}</textarea></label>
+  <label>Eserleri (her satıra bir tane)<textarea name="eserler" rows="5">${esc(arr(p.eserler).join("\n"))}</textarea></label>
+  <label>Savaşları (her satıra bir tane)<textarea name="savaslar" rows="5">${esc(arr(p.savaslar).join("\n"))}</textarea></label>
+  <label class="full">Ek bilgi<input name="ekstra" maxlength="500" value="${esc(p.ekstra)}"></label>
+  <label class="full">Kaynak <span class="sub">— bilgilerin alındığı kitap, makale veya web adresi</span><input name="kaynak" maxlength="300" value="${esc(p.kaynak)}"></label>
+  ${pub?`<label class="full">Adınız veya e-postanız <span class="sub">— isteğe bağlı, yalnızca yönetici görür</span><input name="gonderen" maxlength="100"></label>`:""}
+  <div class="full row"><button class="btn" type="submit">${pub?"Öneriyi gönder":editing?"Değişiklikleri kaydet":draftSid?"Onayla ve yayınla":"Kişiyi ekle"}</button>${!pub&&(editing||draftSid)?`<button type="button" class="btn ghost" data-cancel>Vazgeç</button>`:""}</div>
+ </form>`;
+}
+function bindForm(root,p,onSave){
+ const f=root.querySelector(".pform"),has=p.lat!=null&&isFinite(p.lat);
+ const pm=makeMap(root.querySelector(".pick"),{lat:has?p.lat:39,lng:has?p.lng:35,zoom:has?15:5});let mk=null;setTimeout(()=>pm.resize(),60);
+ const setLL=(a,b)=>{f.ll.value=`${a.toFixed(6)}, ${b.toFixed(6)}`;if(mk)mk.move(a,b);else{mk=pm.marker({lat:a,lng:b});mk.setOn(true)}};
+ if(has)setLL(+p.lat,+p.lng);
+ pm.onClick(setLL);
+ f.ll.addEventListener("change",()=>{const m=f.ll.value.match(LL);if(m){setLL(+m[1],+m[2]);pm.fly(+m[1],+m[2],16)}});
+ f.addEventListener("submit",async e=>{e.preventDefault();
+  const m=f.ll.value.match(LL);if(!m){toast("Lütfen konumu haritadan seçin.");return}
+  const lat=+m[1],lng=+m[2];if(Math.abs(lat)>90||Math.abs(lng)>180){toast("Koordinat geçersiz.");return}
+  const lines=v=>v.split("\n").map(x=>clip(x,300)).filter(Boolean).slice(0,30);
+  const et=[...new Set([...f.querySelectorAll("[name=tg]:checked")].map(x=>x.value).concat(f.yeniEtiket.value.split(",")).map(x=>clip(x,40)).filter(Boolean))].slice(0,10);
+  const b=f.querySelector("[type=submit]"),old=b.textContent;b.disabled=true;b.textContent="Kaydediliyor…";
+  try{
+   let gorsel=safeImg(p.gorsel);if(f.foto.files[0])gorsel=await shrink(f.foto.files[0],1200,.72);
+   const rec={ad:clip(f.ad.value,120),asil:clip(f.asil.value,120),yil:clip(f.yil.value,60),il:clip(f.il.value,60),etiket:et,
+    mekan:clip(f.mekan.value,200),sehir:clip(f.sehir.value,200),lat,lng,gorsel,soz:clip(f.soz.value,500),sozNot:clip(f.sozNot.value,200),
+    ozet:clip(f.ozet.value,2000),eserler:lines(f.eserler.value),savaslar:lines(f.savaslar.value),ekstra:clip(f.ekstra.value,500),kaynak:clip(f.kaynak.value,300)};
+   await onSave(rec,f);
+  }catch(x){toast("Kaydedilemedi: "+hata(x))}
+  if(b.isConnected){b.disabled=false;b.textContent=old}
+ });
+}
+/* Ziyaretçi: kişi önerme */
+function openSuggest(){
+ const box=$("#sbox"),p=blank();
+ box.innerHTML=`<h2 style="padding-inline-end:52px">Kişi öner</h2>
+  <p style="margin:0 0 16px">Haritada olmasını istediğiniz tarihî bir kişiyi önerin. Öneriniz yönetici tarafından incelendikten sonra yayınlanır.</p>`+formHTML(p,true);
+ bindForm(box,p,async(rec,f)=>{rec.gonderen=clip(f.gonderen.value,100);await db.addSuggestion(rec);
+  notifyByEmail("Yeni kişi önerisi",rec.ad,rec.gonderen,rec.mekan+" – "+rec.il);
+  closeModal("suggest");toast("Teşekkürler! Öneriniz incelemeye gönderildi.")});
+ openModal("suggest");
+}
+
 /* ===================== YÖNETİCİ PANELİ ===================== */
-let atab="bildirim",editing=null,pickMap=null,pickMk=null;
-function renderBadge(){const b=$("#badge");b.hidden=!isAdmin||!pending.length;b.textContent=pending.length}
+const waiting=()=>pending.length+sugg.length;
+function renderBadge(){const b=$("#badge");b.hidden=!isAdmin||!waiting();b.textContent=waiting()}
+function resetForm(){editing=null;draft=null;draftSid=null}
 function renderAdmin(){
  const box=$("#abox");
  if(!isAdmin){box.innerHTML=`<h2>Yönetici girişi</h2>
   <form id="login" class="form" style="max-width:520px">
-   ${db.mode==="firebase"?`<label class="full">E-posta<input name="e" type="email" required autocomplete="username" value="${esc(CONFIG.ADMIN_EMAIL)}"></label>`:`<p class="full sub" style="margin:0">Demo modu: yalnızca şifre gerekir.</p>`}
+   ${db.mode==="firebase"?`<label class="full">E-posta<input name="e" type="email" required autocomplete="username" value="${esc(ADMINS[0]||"")}"></label>`:`<p class="full sub" style="margin:0">Demo modu: yalnızca şifre gerekir.</p>`}
    <label class="full">Şifre<input name="p" type="password" required autocomplete="current-password"></label>
    <div class="full"><button class="btn">Giriş yap</button></div></form>`;
   $("#login").addEventListener("submit",e=>{e.preventDefault();const f=e.target;db.login(f.e?f.e.value:"",f.p.value).catch(x=>toast("Giriş başarısız: "+hata(x)))});return}
  box.innerHTML=`<div class="row" style="justify-content:space-between;padding-inline-end:52px"><h2>Yönetici paneli</h2><button class="btn ghost" id="logout">Çıkış</button></div>
   <div class="tabs" role="tablist">
-   <button role="tab" data-t="bildirim" aria-selected="${atab==="bildirim"}">Bildirimler (${pending.length})</button>
-   <button role="tab" data-t="form" aria-selected="${atab==="form"}">${editing?"Kişiyi düzenle":"Yeni kişi ekle"}</button>
+   <button role="tab" data-t="bildirim" aria-selected="${atab==="bildirim"}">Onay bekleyenler (${waiting()})</button>
+   <button role="tab" data-t="form" aria-selected="${atab==="form"}">${editing?"Kişiyi düzenle":draftSid?"Öneriyi incele":"Yeni kişi ekle"}</button>
    <button role="tab" data-t="kisiler" aria-selected="${atab==="kisiler"}">Kişileri yönet</button>
   </div><div id="atab"></div>`;
  $("#logout").onclick=()=>db.logout();
- box.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{atab=b.dataset.t;if(atab!=="form")editing=null;renderAdmin()});
+ box.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{if(b.dataset.t!==atab||b.dataset.t==="form")resetForm();atab=b.dataset.t;renderAdmin()});
  ({bildirim:tabPending,form:tabForm,kisiler:tabPeople})[atab]();
 }
+const when=t=>t?new Date(t).toLocaleString("tr-TR"):"";
+const sure=(t,fn)=>{if(t.dataset.sure)fn();else{t.dataset.sure=1;t.textContent="Emin misiniz?"}};
 function tabPending(){
- const el=$("#atab");
- el.innerHTML=(pending.length?pending.sort((a,b)=>(b.tarih||0)-(a.tarih||0)).map(f=>{const p=byId(f.kisiId);return `<div class="pend">
-  <img src="${esc(safeImg(f.foto))}" alt="Bekleyen fotoğraf">
-  <div><b>${esc(p?p.ad:f.kisiId)}</b><div class="sub">${esc(f.ad||"Ziyaretçi")} · ${f.tarih?new Date(f.tarih).toLocaleString("tr-TR"):""}</div>
-  ${f.not?`<p style="margin:6px 0">${esc(f.not)}</p>`:""}
-  <div class="row" style="margin-top:8px"><button class="btn" data-ok="${esc(f.id)}">Onayla</button><button class="btn red" data-no="${esc(f.id)}">Reddet</button></div></div></div>`}).join(""):`<p class="sub">Bekleyen fotoğraf yok.</p>`)+
+ const el=$("#atab"),S=sugg.slice().sort((a,b)=>(b.tarih||0)-(a.tarih||0)),P=pending.slice().sort((a,b)=>(b.tarih||0)-(a.tarih||0));
+ el.innerHTML=`<h3 style="margin:0 0 8px;font-size:20px">Kişi önerileri (${S.length})</h3>`+
+  (S.length?S.map(o=>{const g=safeImg(o.gorsel);return `<div class="pend">
+   ${g?`<img src="${esc(g)}" alt="">`:`<span class="av" style="width:140px;height:105px;border-radius:8px;font-size:32px">${esc(ini(o.ad))}</span>`}
+   <div><b>${esc(o.ad)}</b> <span class="sub">· ${esc(o.il)} · ${esc(o.mekan)}</span>
+   <div class="sub">Öneren: ${esc(o.gonderen||"Belirtilmemiş")} · ${when(o.tarih)}</div>
+   <div class="mini">${arr(o.etiket).map(t=>`<span>${esc(t)}</span>`).join("")}</div>
+   ${o.ozet?`<p style="margin:6px 0">${esc(clip(o.ozet,260))}${o.ozet.length>260?"…":""}</p>`:""}
+   ${o.kaynak?`<div class="sub">Kaynak: ${esc(o.kaynak)}</div>`:`<div class="sub" style="color:var(--coral)">Kaynak belirtilmemiş</div>`}
+   <div class="row" style="margin-top:8px"><button class="btn" data-sok="${esc(o.id)}">Onayla ve yayınla</button><button class="btn ghost" data-sed="${esc(o.id)}">İncele ve düzenle</button><button class="btn red" data-sno="${esc(o.id)}">Reddet</button></div></div></div>`}).join(""):`<p class="sub">Bekleyen kişi önerisi yok.</p>`)+
+  `<h3 style="margin:20px 0 8px;font-size:20px">Ziyaretçi fotoğrafları (${P.length})</h3>`+
+  (P.length?P.map(f=>{const p=byId(f.kisiId);return `<div class="pend">
+   <img src="${esc(safeImg(f.foto))}" alt="Bekleyen fotoğraf">
+   <div><b>${esc(p?p.ad:f.kisiId)}</b><div class="sub">${esc(f.ad||"Ziyaretçi")} · ${when(f.tarih)}</div>
+   ${f.not?`<p style="margin:6px 0">${esc(f.not)}</p>`:""}
+   <div class="row" style="margin-top:8px"><button class="btn" data-ok="${esc(f.id)}">Onayla</button><button class="btn red" data-no="${esc(f.id)}">Reddet</button></div></div></div>`}).join(""):`<p class="sub">Bekleyen fotoğraf yok.</p>`)+
   `<h3 style="margin:20px 0 8px;font-size:20px">Yayındaki fotoğraflar (${approved.length})</h3><div class="gal" style="padding:0">${approved.map(f=>`<figure><img src="${esc(safeImg(f.foto))}" alt=""><figcaption>${esc(byId(f.kisiId)?.ad||"")}<br><button class="btn ghost" style="min-height:36px;padding:4px 10px;margin-top:4px" data-del="${esc(f.id)}">Kaldır</button></figcaption></figure>`).join("")}</div>`;
- el.onclick=e=>{const t=e.target,ok=t.dataset.ok,no=t.dataset.no,del=t.dataset.del;
-  if(ok)db.setPhoto(ok,"onayli").then(()=>toast("Fotoğraf yayında."));
-  if(no||del){if(t.dataset.sure){db.delPhoto(no||del).then(()=>toast("Fotoğraf silindi."))}else{t.dataset.sure=1;t.textContent="Emin misiniz?"}}};
+ el.onclick=e=>{const t=e.target.closest("button");if(!t)return;const d=t.dataset,o=sugg.find(x=>x.id===(d.sok||d.sed||d.sno));
+  if(d.ok)db.setPhoto(d.ok,"onayli").then(()=>toast("Fotoğraf yayında.")).catch(x=>toast(hata(x)));
+  if(d.no||d.del)sure(t,()=>db.delPhoto(d.no||d.del).then(()=>toast("Fotoğraf silindi.")).catch(x=>toast(hata(x))));
+  if(d.sok&&o)publishSuggestion(o).catch(x=>toast("Yayınlanamadı: "+hata(x)));
+  if(d.sed&&o){resetForm();draft=o;draftSid=o.id;atab="form";renderAdmin()}
+  if(d.sno&&o)sure(t,()=>db.delSuggestion(o.id).then(()=>toast("Öneri reddedildi.")).catch(x=>toast(hata(x))));
+ };
+}
+const FIELDS=["ad","asil","yil","il","etiket","mekan","sehir","lat","lng","gorsel","soz","sozNot","ozet","eserler","savaslar","ekstra","kaynak"];
+async function publishSuggestion(o,rec){
+ const r=rec||Object.fromEntries(FIELDS.map(k=>[k,o[k]??(["etiket","eserler","savaslar"].includes(k)?[]:"")]));
+ await db.savePerson({...r,id:newId(r.ad),guncelleme:Date.now()});await db.delSuggestion(o.id);toast(`“${r.ad}” yayınlandı.`);
 }
 function tabForm(){
- const p=editing?byId(editing):{etiket:[],eserler:[],savaslar:[]};
- const ts=tags(),cities=Object.keys(cityGroups());
- $("#atab").innerHTML=`<form class="form" id="pform">
-  <label>Ad *<input name="ad" required value="${esc(p.ad)}"></label>
-  <label>Asıl adı<input name="asil" value="${esc(p.asil)}"></label>
-  <label>Yaşadığı yıllar<input name="yil" placeholder="1207 – 1273" value="${esc(p.yil)}"></label>
-  <label>Şehir (rota grubu) *<input name="il" required list="iller" value="${esc(p.il)}"><datalist id="iller">${cities.map(c=>`<option value="${esc(c)}">`).join("")}</datalist></label>
-  <div class="full"><div style="font-size:14px;font-weight:500;margin-bottom:4px">Etiketler</div>
-   <div class="tagpick">${ts.map(t=>`<label class="chip" style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="tg" value="${esc(t)}" style="width:auto" ${p.etiket.includes(t)?"checked":""}>${esc(t)}</label>`).join("")}</div>
-   <input name="yeniEtiket" placeholder="Yeni etiketler (virgülle ayırın): Hattat, Tarihçi" style="margin-top:8px"></div>
-  <label>Mezar / türbe adı *<input name="mekan" required value="${esc(p.mekan)}"></label>
-  <label>Adres / semt<input name="sehir" value="${esc(p.sehir)}"></label>
-  <div class="full"><div style="font-size:14px;font-weight:500;margin-bottom:4px">Konum * <span class="sub">— haritaya tıklayın veya Google Maps'ten kopyaladığınız koordinatı yapıştırın</span></div>
-   <div id="pick"></div>
-   <div class="row" style="margin-top:8px"><input name="ll" placeholder="41.0152, 28.9593" style="flex:1" value="${p.lat!=null?esc(p.lat+", "+p.lng):""}"></div></div>
-  <label class="full">Mezar fotoğrafı ${safeImg(p.gorsel)?`<span class="sub">(mevcut fotoğraf korunur, yenisini seçerseniz değişir)</span>`:""}<input name="foto" type="file" accept="image/*"></label>
-  <label>Meşhur söz / beyit<textarea name="soz" rows="2">${esc(p.soz)}</textarea></label>
-  <label>Söz hakkında not<input name="sozNot" placeholder="Ör. Ona atfedilir." value="${esc(p.sozNot)}"></label>
-  <label class="full">Kısa hayatı<textarea name="ozet" rows="3">${esc(p.ozet)}</textarea></label>
-  <label>Eserleri (her satıra bir tane)<textarea name="eserler" rows="5">${esc(p.eserler.join("\n"))}</textarea></label>
-  <label>Savaşları (her satıra bir tane)<textarea name="savaslar" rows="5">${esc(p.savaslar.join("\n"))}</textarea></label>
-  <label class="full">Ek bilgi<input name="ekstra" value="${esc(p.ekstra)}"></label>
-  <div class="full row"><button class="btn">${editing?"Değişiklikleri kaydet":"Kişiyi ekle"}</button>${editing?`<button type="button" class="btn ghost" id="cancel">Vazgeç</button>`:""}</div>
- </form>`;
- const f=$("#pform"),start=p.lat!=null?{lat:p.lat,lng:p.lng}:{lat:39,lng:35};
- pickMap=makeMap($("#pick"),{...start,zoom:p.lat!=null?15:5});pickMk=null;setTimeout(()=>pickMap.resize(),60);
- const setLL=(a,b)=>{f.ll.value=`${a.toFixed(6)}, ${b.toFixed(6)}`;if(pickMk)pickMk.move(a,b);else{pickMk=pickMap.marker({lat:a,lng:b});pickMk.setOn(true)}};
- if(p.lat!=null)setLL(p.lat,p.lng);
- pickMap.onClick(setLL);
- f.ll.addEventListener("change",()=>{const m=f.ll.value.match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/);if(m){setLL(+m[1],+m[2]);pickMap.fly(+m[1],+m[2],16)}});
- if($("#cancel"))$("#cancel").onclick=()=>{editing=null;atab="kisiler";renderAdmin()};
- f.addEventListener("submit",async e=>{e.preventDefault();
-  const m=f.ll.value.match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/);if(!m){toast("Lütfen konumu haritadan seçin.");return}
-  const lines=s=>s.split("\n").map(x=>x.trim()).filter(Boolean);
-  const et=[...f.querySelectorAll("[name=tg]:checked")].map(x=>x.value).concat(f.yeniEtiket.value.split(",").map(x=>x.trim()).filter(Boolean));
-  const b=f.querySelector("button");b.disabled=true;b.textContent="Kaydediliyor…";
-  try{
-   let gorsel=p.gorsel||"";if(f.foto.files[0])gorsel=await shrink(f.foto.files[0],1200,.75);
-   const id=editing||(slug(f.ad.value)||"kisi")+"-"+Date.now().toString(36).slice(-4);
-   const rec={id,ad:f.ad.value.trim(),asil:f.asil.value.trim(),yil:f.yil.value.trim(),il:f.il.value.trim(),etiket:[...new Set(et)],
-    mekan:f.mekan.value.trim(),sehir:f.sehir.value.trim(),lat:+m[1],lng:+m[2],gorsel,soz:f.soz.value.trim(),sozNot:f.sozNot.value.trim(),
-    ozet:f.ozet.value.trim(),eserler:lines(f.eserler.value),savaslar:lines(f.savaslar.value),ekstra:f.ekstra.value.trim(),guncelleme:Date.now()};
-   await db.savePerson(rec);toast(editing?"Kaydedildi.":"Kişi eklendi.");editing=null;atab="kisiler";renderAdmin();
-  }catch(x){toast("Kaydedilemedi: "+hata(x));b.disabled=false;b.textContent="Tekrar dene"}
- });
+ const el=$("#atab"),p=draft||(editing&&byId(editing))||blank();
+ el.innerHTML=(draftSid?`<p style="margin:0 0 12px" class="sub">Bir ziyaretçi önerisini inceliyorsunuz${draft.gonderen?` (öneren: ${esc(draft.gonderen)})`:""}. Gerekirse düzeltin; kaydettiğinizde kişi yayınlanır.</p>`:"")+formHTML(p,false);
+ bindForm(el,p,async rec=>{
+  if(draftSid)await publishSuggestion(draft,rec);
+  else{await db.savePerson({...rec,id:editing||newId(rec.ad),guncelleme:Date.now()});toast(editing?"Kaydedildi.":"Kişi eklendi.")}
+  resetForm();atab="kisiler";renderAdmin()});
+ el.querySelector("[data-cancel]")?.addEventListener("click",()=>{const back=draftSid?"bildirim":"kisiler";resetForm();atab=back;renderAdmin()});
 }
 function tabPeople(){
  const el=$("#atab");
  el.innerHTML=`<ul class="plist" style="list-style:none;padding:0;margin:0">${people().map(p=>`<li><span class="row">${avatar(p)}<span><b>${esc(p.ad)}</b><div class="sub">${esc(p.il)} · ${esc(p.mekan)}</div></span></span>
   <span class="row"><button class="btn ghost" data-ed="${esc(p.id)}">Düzenle</button><button class="btn red" data-rm="${esc(p.id)}">Sil</button></span></li>`).join("")}</ul>`;
- el.onclick=e=>{const t=e.target;
-  if(t.dataset.ed){editing=t.dataset.ed;atab="form";renderAdmin()}
-  if(t.dataset.rm){if(t.dataset.sure)db.deletePerson(t.dataset.rm).then(()=>{toast("Silindi.");renderAdmin()});else{t.dataset.sure=1;t.textContent="Emin misiniz?"}}};
+ el.onclick=e=>{const t=e.target.closest("button");if(!t)return;
+  if(t.dataset.ed){resetForm();editing=t.dataset.ed;atab="form";renderAdmin()}
+  if(t.dataset.rm)sure(t,()=>db.deletePerson(t.dataset.rm).then(()=>{toast("Silindi.");renderAdmin()}).catch(x=>toast(hata(x))));};
 }
 function onAdmin(v){
- isAdmin=v;if(unPend){unPend();unPend=null}pending=[];firstPend=true;
- if(v){unPend=db.onPending(list=>{
-   if(!firstPend&&list.length>pending.length){const n=list.length-pending.length;toast(`${n} yeni ziyaretçi fotoğrafı onay bekliyor.`);
-    try{if(Notification.permission==="granted")new Notification("Miratlas",{body:`${n} yeni fotoğraf onay bekliyor.`})}catch(e){}}
-   firstPend=false;pending=list;renderBadge();if($("#admin").classList.contains("open")&&atab==="bildirim")renderAdmin()});
+ isAdmin=v;if(unPend){unPend();unPend=null}if(unSug){unSug();unSug=null}pending=[];sugg=[];
+ const watch=(sub,set,what)=>{let first=true,prev=0;return sub(list=>{
+   if(!first&&list.length>prev){const n=list.length-prev,msg=`${n} yeni ${what} onay bekliyor.`;toast(msg);
+    try{if(window.Notification&&Notification.permission==="granted")new Notification("Miratlas",{body:msg})}catch(e){}}
+   first=false;prev=list.length;set(list);renderBadge();if($("#admin").classList.contains("open")&&atab==="bildirim")renderAdmin()})};
+ if(v){unPend=watch(db.onPending,l=>pending=l,"ziyaretçi fotoğrafı");unSug=watch(db.onSuggestions,l=>sugg=l,"kişi önerisi");
   try{if(window.Notification&&Notification.permission==="default")Notification.requestPermission()}catch(e){}}
  renderBadge();if($("#admin").classList.contains("open"))renderAdmin();
 }
 
 /* ===================== MODALLAR & OLAYLAR ===================== */
 function openModal(id){$("#"+id).classList.add("open");document.body.style.overflow="hidden";setTimeout(()=>$("#"+id+" .x")?.focus(),30)}
-function closeModal(id){$("#"+id).classList.remove("open");if(!document.querySelector(".modal.open"))document.body.style.overflow="";if(id==="detail")try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}}
+function closeModal(id){$("#"+id).classList.remove("open");if(!document.querySelector(".modal.open"))document.body.style.overflow="";if(id==="suggest")$("#sbox").innerHTML="";if(id==="detail")try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}}
 function bind(){
  $("#tags").addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;const t=b.dataset.t;if(!t)active.clear();else active.has(t)?active.delete(t):active.add(t);renderTags();map.fit(renderList())});
  $("#q").addEventListener("input",e=>{query=e.target.value;renderList()});
@@ -629,7 +686,8 @@ function bind(){
  $("#meBtn").onclick=()=>{if(me){me=null;$("#meBtn").textContent="Konumumdan başla";renderRoute();return}
   if(!navigator.geolocation){toast("Tarayıcınız konum vermiyor.");return}
   navigator.geolocation.getCurrentPosition(pos=>{me={lat:pos.coords.latitude,lng:pos.coords.longitude};$("#meBtn").textContent="Konumu kaldır";renderRoute()},()=>toast("Konum alınamadı. Tarayıcı izinlerini kontrol edin."),{enableHighAccuracy:true,timeout:10000})};
- $("#adminBtn").onclick=()=>{renderAdmin();openModal("admin")};
+ $("#suggestBtn").onclick=openSuggest;
+ $("#adminBtn").onclick=()=>{if(isAdmin&&waiting()){resetForm();atab="bildirim"}renderAdmin();openModal("admin")};
  document.addEventListener("click",e=>{const c=e.target.closest("[data-close]");if(c)closeModal(c.dataset.close);if(e.target.classList.contains("modal"))closeModal(e.target.id)});
  addEventListener("keydown",e=>{if(e.key==="Escape"){const o=[...document.querySelectorAll(".modal.open")].pop();if(o)closeModal(o.id)}});
 }

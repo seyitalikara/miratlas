@@ -2,16 +2,41 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // !!! Kendi yönetici e-postanızı yazın (sitedeki CONFIG.ADMIN_EMAIL ile aynı)
+    // !!! Yönetici e-postalarını yazın (index.html'deki ADMIN_EMAILS listesiyle aynı olmalı)
     function isAdmin() {
       return request.auth != null
-        && request.auth.token.email == 'yonetici@ornek.com';
+        && request.auth.token.email.lower() in ['efsane.seyit.ali@gmail.com'];
     }
 
-    // Kişiler: herkes okur, yalnızca yönetici ekler / düzenler / siler
+    function str(v, max) { return v is string && v.size() <= max; }
+    function strList(v, maxItems) { return v is list && v.size() <= maxItems; }
+    function image(v) {
+      return v is string && v.size() < 950000
+        && (v == '' || v.matches('^data:image/jpeg;base64,.*'));
+    }
+
+    // Yayındaki kişiler: herkes okur, yalnızca yönetici yazar
     match /kisiler/{id} {
       allow read: if true;
       allow write: if isAdmin();
+    }
+
+    // Ziyaretçilerin kişi önerileri: herkes gönderir, yalnızca yönetici görür ve siler
+    match /oneriler/{id} {
+      allow read, update, delete: if isAdmin();
+      allow create: if request.resource.data.keys().hasOnly([
+            'ad','asil','yil','il','etiket','mekan','sehir','lat','lng','gorsel','soz','sozNot',
+            'ozet','eserler','savaslar','ekstra','kaynak','gonderen','durum','tarih'])
+        && request.resource.data.durum == 'bekliyor'
+        && str(request.resource.data.ad, 120) && request.resource.data.ad.size() > 0
+        && str(request.resource.data.il, 60) && str(request.resource.data.mekan, 200)
+        && request.resource.data.lat is number && request.resource.data.lng is number
+        && str(request.resource.data.ozet, 2000) && str(request.resource.data.kaynak, 300)
+        && str(request.resource.data.gonderen, 100)
+        && strList(request.resource.data.etiket, 10)
+        && strList(request.resource.data.eserler, 30)
+        && strList(request.resource.data.savaslar, 30)
+        && image(request.resource.data.gorsel);
     }
 
     // Ziyaretçi fotoğrafları
@@ -22,11 +47,10 @@ service cloud.firestore {
       // Herkes gönderebilir ama yalnızca "bekliyor" durumunda ve sınırlı boyutta
       allow create: if request.resource.data.keys().hasOnly(['kisiId','ad','not','foto','durum','tarih'])
         && request.resource.data.durum == 'bekliyor'
-        && request.resource.data.kisiId is string && request.resource.data.kisiId.size() < 100
-        && request.resource.data.ad is string && request.resource.data.ad.size() <= 60
-        && request.resource.data.not is string && request.resource.data.not.size() <= 200
-        && request.resource.data.foto is string && request.resource.data.foto.size() < 900000
-        && request.resource.data.foto.matches('^data:image/jpeg;base64,.*');
+        && str(request.resource.data.kisiId, 100)
+        && str(request.resource.data.ad, 60)
+        && str(request.resource.data.not, 200)
+        && image(request.resource.data.foto) && request.resource.data.foto != '';
 
       // Onaylama / silme yalnızca yönetici
       allow update, delete: if isAdmin();
