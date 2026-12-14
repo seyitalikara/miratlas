@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Miratlas — Tarihin izinde mezarlar ve türbeler</title>
 <meta name="claude:search" content="Miratlas: tarihte iz bırakmış kişilerin mezar, türbe ve kümbetlerini harita üzerinde gösteren rehber. Etiketlere göre filtreleme, şehir bazlı türbe gezisi rotası, Sokak Görünümü, ziyaretçi fotoğrafları ve kişi ekleme için yönetici paneli içerir.">
-<meta name="description" content="Tarihe iz bırakmış insanların mezar, türbe ve kümbetlerini haritada keşfedin; şehir şehir türbe rotaları oluşturun.">
+<meta name="description" content="Tarihe iz bırakmış insanların mezar, türbe, kümbet ve müzelerini haritada keşfedin; Türkiye genelinde tematik ve şehir rotaları oluşturun.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Miratlas — Tarihin izinde mezarlar ve türbeler">
-<meta property="og:description" content="Tarihe iz bırakmış insanların mezar, türbe ve kümbetlerini haritada keşfedin; şehir şehir türbe rotaları oluşturun.">
+<meta property="og:description" content="Tarihe iz bırakmış insanların mezar, türbe, kümbet ve müzelerini haritada keşfedin; Türkiye genelinde tematik ve şehir rotaları oluşturun.">
 <meta name="theme-color" content="#1f4fa0">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231f4fa0'/%3E%3Cpath d='M32 10c-9 0-16 7-16 16 0 12 16 28 16 28s16-16 16-28c0-9-7-16-16-16z' fill='%23fff'/%3E%3Ccircle cx='32' cy='26' r='6' fill='%23d0402b'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -39,6 +39,8 @@ input,select,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);
 header{background:var(--cobalt);color:#fff;padding:16px clamp(16px,3vw,32px);display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
 header h1{font-size:clamp(28px,4vw,44px)}
 header p{margin:2px 0 0;opacity:.9;max-width:62ch;font-size:15px}
+.stats{display:flex;gap:14px;flex-wrap:wrap;margin-top:6px;font-size:13px;opacity:.92}
+.stats b{font-weight:700}
 .hb{display:flex;gap:8px;flex-wrap:wrap}
 .hb .btn{background:#ffffff22;border:1px solid #ffffff55;position:relative}
 .hb .btn[aria-pressed=true]{background:#fff;color:#1f4fa0}
@@ -46,10 +48,10 @@ header p{margin:2px 0 0;opacity:.9;max-width:62ch;font-size:15px}
 #demo{background:light-dark(#fff4d6,#3a2f12);color:var(--ink);font-size:14px;padding:8px clamp(16px,3vw,32px);display:none}
 </style>
 <header>
- <div><h1>Miratlas</h1><p>Tarihe iz bırakmış insanların mezarları, türbeleri ve kümbetleri.</p></div>
+ <div><h1>Miratlas</h1><p>Tarihe iz bırakmış insanların mezarları, türbeleri, kümbetleri ve müzeleri.</p><div class="stats" id="stats"></div></div>
  <div class="hb">
   <button class="btn" id="suggestBtn">Kişi öner</button>
-  <button class="btn" id="routeBtn" aria-pressed="false">Şehir rotası</button>
+  <button class="btn" id="routeBtn" aria-pressed="false">Rotalar<span class="badge" id="planBadge" hidden>0</span></button>
   <button class="btn" id="adminBtn">Yönetici paneli<span class="badge" id="badge" hidden>0</span></button>
  </div>
 </header>
@@ -76,6 +78,27 @@ main{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);height:cal
 .num{width:30px;height:30px;border-radius:50%;background:#1f4fa0;color:#fff;border:3px solid #fff;display:grid;place-items:center;font:700 14px Inter,sans-serif;box-shadow:0 1px 6px #0006}
 .num.me{background:var(--turq)}
 #routePane{display:none}
+.frow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:10px}
+.frow select{padding:8px 10px;font-size:14px}
+.tlabel{font-size:12px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;margin:10px 0 4px}
+#types{display:flex;flex-wrap:wrap;gap:6px}
+.seg{display:flex;gap:4px;background:var(--soft);padding:4px;border-radius:12px;margin:10px 0}
+.seg button{flex:1;border:0;background:none;border-radius:9px;padding:8px 6px;min-height:40px;cursor:pointer;font-weight:600;font-size:14px}
+.seg button[aria-selected=true]{background:var(--card);color:var(--cobalt);box-shadow:0 1px 3px #0002}
+.rbox{display:none}.rbox.on{display:block}
+.themes{display:grid;gap:8px;margin-top:4px;max-height:210px;overflow-y:auto;padding-inline-end:4px}
+.bd a{color:var(--cobalt)}
+.theme{border:1px solid var(--line);border-radius:12px;padding:10px 12px;text-align:start;background:none;cursor:pointer;width:100%}
+.theme[aria-pressed=true]{border-color:var(--cobalt);background:var(--soft)}
+.theme .tt{font-weight:700}
+.rmeta{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.rmeta span{font-size:12px;padding:1px 8px;border-radius:99px;background:var(--soft);color:var(--cobalt)}
+.rdesc{font-size:14px;margin:10px 0 0}
+.rstat{font-size:12px;color:var(--mute);margin-top:6px}
+.step .x2{margin-inline-start:auto;border:0;background:none;color:var(--mute);font-size:20px;cursor:pointer;min-width:36px;min-height:36px;border-radius:8px}
+.step .x2:hover{background:var(--soft);color:var(--coral)}
+.tag-tur{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px;background:light-dark(#fdf1ee,#3a2224);color:var(--coral)}
+.warn{font-size:13px;padding:8px 10px;border-radius:8px;background:light-dark(#fff4d6,#3a2f12);margin-top:10px}
 .rsum{display:flex;gap:16px;margin-top:12px}
 .rsum b{display:block;font:800 26px Alegreya,serif;color:var(--cobalt)}
 .step{display:flex;gap:12px;align-items:flex-start;padding:10px;border-radius:10px}
@@ -90,20 +113,40 @@ main{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);height:cal
   <div class="pane" id="listPane">
    <div class="tools">
     <input id="q" type="search" placeholder="Kişi, şehir veya eser ara…" aria-label="Ara">
-    <div id="tags" role="group" aria-label="Etiketler"></div>
+    <div class="frow">
+     <select id="region" aria-label="Bölge"></select>
+     <select id="sort" aria-label="Sıralama"><option value="ad">Ada göre</option><option value="il">İle göre</option><option value="yil">Döneme göre</option><option value="yakin">Bana en yakın</option></select>
+    </div>
+    <div class="tlabel">Mekân türü</div><div id="types" role="group" aria-label="Mekân türü"></div>
+    <div class="tlabel">Etiketler</div><div id="tags" role="group" aria-label="Etiketler" style="margin-top:0"></div>
     <div class="sub" id="count" style="margin-top:8px"></div>
    </div>
    <ul class="list" id="list"></ul>
   </div>
   <div class="pane" id="routePane">
-   <div class="tools">
-    <h3 style="font-size:24px">Şehir rotası</h3>
-    <p class="sub" style="margin:4px 0 10px">Bir şehir seçin; oradaki türbe, kümbet ve kabirler en kısa sırayla dizilsin.</p>
-    <select id="city" aria-label="Şehir"></select>
-    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
-     <button class="btn ghost" id="meBtn">Konumumdan başla</button>
+   <div class="tools" style="overflow-y:auto;max-height:68%;flex:none">
+    <h3 style="font-size:24px">Rotalar</h3>
+    <div class="seg" role="tablist">
+     <button role="tab" data-rm="tema" aria-selected="true">Tematik</button>
+     <button role="tab" data-rm="sehir" aria-selected="false">Şehir</button>
+     <button role="tab" data-rm="plan" aria-selected="false">Rotam <span id="planN"></span></button>
     </div>
+    <div class="rbox on" data-box="tema"><div class="themes" id="themes"></div></div>
+    <div class="rbox" data-box="sehir">
+     <p class="sub" style="margin:0 0 8px">Bir il seçin; oradaki türbe, kümbet ve kabirler en kısa sırayla dizilsin.</p>
+     <select id="city" aria-label="Şehir"></select>
+    </div>
+    <div class="rbox" data-box="plan">
+     <p class="sub" style="margin:0 0 8px">Kişi sayfalarındaki <b>Rotama ekle</b> düğmesiyle kendi gezinizi oluşturun. Liste bu tarayıcıda saklanır.</p>
+     <div class="row"><button class="btn ghost" id="planSort">En kısa sıraya diz</button><button class="btn ghost" id="planShare">Bağlantıyı kopyala</button><button class="btn ghost" id="planClear">Temizle</button></div>
+    </div>
+    <div class="frow">
+     <select id="travel" aria-label="Ulaşım"><option value="auto">Ulaşım: otomatik</option><option value="yaya">Yürüyüş</option><option value="arac">Araç</option></select>
+     <button class="btn ghost" id="meBtn" style="min-height:40px;padding:6px 10px;font-size:14px">Konumumdan başla</button>
+    </div>
+    <p class="rdesc" id="rdesc"></p>
     <div class="rsum" id="rsum"></div>
+    <div class="rstat" id="rstat"></div>
    </div>
    <ol class="list" id="steps" style="padding:6px"></ol>
    <div class="rl" id="rlinks"></div>
@@ -167,6 +210,8 @@ blockquote small{display:block;font:13px Inter,sans-serif;color:var(--mute);marg
 <div id="toast" role="status"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="veri/kisiler.js"></script>
+<script src="veri/rotalar.js"></script>
 <script>
 {
 /* =====================================================================
@@ -174,7 +219,11 @@ blockquote small{display:block;font:13px Inter,sans-serif;color:var(--mute);marg
    ===================================================================== */
 const CONFIG = {
   // Google Cloud'dan alınan Maps JavaScript API anahtarı. Boşsa ücretsiz OpenStreetMap kullanılır.
+  // Anahtar faturalandırma/kısıtlama nedeniyle çalışmazsa site kendiliğinden OpenStreetMap'e geçer (24 saat).
   GOOGLE_MAPS_API_KEY: "AIzaSyD8ElhvbVIzDUhURiz8ZmsmyXsI_6IuV0Q",
+
+  // true yapılırsa anahtar olsa bile her zaman OpenStreetMap kullanılır (Google faturalandırma çözülene kadar önerilir).
+  HARITA_OSM: false,
 
   // Firebase proje ayarları (Firebase konsolu > Proje ayarları > Web uygulaması). null ise DEMO modu.
   // FIREBASE: null,
@@ -200,83 +249,25 @@ const CONFIG = {
 };
 
 /* =====================================================================
-   HAZIR KİŞİLER (yönetici panelinden eklenenler bunlara eklenir)
-   il: rota modunda gruplamak için şehir adı. Koordinatlar yaklaşıktır.
+   VERİ: kişiler ve tematik rotalar ayrı dosyalardadır
+   veri/kisiler.js  → window.MIRATLAS_KISILER
+   veri/rotalar.js  → window.MIRATLAS_ROTALAR
    ===================================================================== */
-const KISILER = [
-{id:"ataturk",ad:"Mustafa Kemal Atatürk",yil:"1881 – 1938",etiket:["Devlet adamı","Komutan"],il:"Ankara",
- mekan:"Anıtkabir",sehir:"Çankaya, Ankara",lat:39.9251,lng:32.8369,gorsel:"",
- soz:"Yurtta sulh, cihanda sulh.",ozet:"Türkiye Cumhuriyeti'nin kurucusu ve ilk cumhurbaşkanı. Kurtuluş Savaşı'nın başkomutanı.",
- eserler:["TBMM'nin açılışı (1920)","Cumhuriyetin ilanı (1923)","Harf İnkılabı (1928)","Nutuk (1927)","Geometri (1937)"],
- savaslar:["Çanakkale – Anafartalar (1915)","Sakarya Meydan Muharebesi (1921)","Büyük Taarruz (1922)"]},
-{id:"haci-bayram",ad:"Hacı Bayrâm-ı Velî",yil:"~1352 – 1430",etiket:["Din insanı","Şair"],il:"Ankara",
- mekan:"Hacı Bayram Camii yanındaki türbe",sehir:"Ulus, Ankara",lat:39.9459,lng:32.8597,gorsel:"",
- soz:"Bilmek istersen seni, cân içre ara cânı.",sozNot:"Meşhur ilahisinin ilk mısraı.",
- ozet:"Bayrâmiyye tarikatının kurucusu; Akşemseddin'in şeyhi.",eserler:["Türkçe ilahi ve nefesleri","Bayrâmiyye tarikatı"],savaslar:[]},
-{id:"seyh-vefa",ad:"Vefa Sultan (Şeyh Vefâ)",asil:"Muslihuddin Mustafa",yil:"? – 1491",etiket:["Din insanı","Şair","Bilim insanı"],il:"İstanbul",
- mekan:"Şeyh Vefâ Türbesi ve hazîresi",sehir:"Vefa, Fatih – İstanbul",lat:41.0152,lng:28.9593,gorsel:"",soz:"",
- ozet:"Zeyniyye tarikatının Vefâiyye kolunun kurucusu; mutasavvıf, âlim ve şair. İstanbul'un Vefa semti adını ondan alır. Fatih Sultan Mehmed onun adına bir külliye yaptırmıştır; cenaze namazına II. Bayezid katılmıştır.",
- eserler:["Sâz-ı İrfân","Makâm-ı Sülûk","Evrâd-ı Vefâ","Rûznâme (takvim)","Türkçe ve Farsça şiirler"],savaslar:[],
- ekstra:"Vefa Külliyesi: cami, medrese, hankah, çifte hamam, imaret, kütüphane, çeşme ve türbe."},
-{id:"ali-kuscu",ad:"Ali Kuşçu",asil:"Alâeddin Ali",yil:"15. yy başı – 1474",etiket:["Bilim insanı"],il:"İstanbul",
- mekan:"Eyüp Sultan Camii hazîresi",sehir:"Eyüpsultan – İstanbul",lat:41.0479,lng:28.9338,gorsel:"",soz:"",
- ozet:"Semerkant'ta Uluğ Bey'in yanında yetişen astronom ve matematikçi. Fatih Sultan Mehmed'in daveti üzerine İstanbul'a geldi ve Ayasofya'da müderrislik yaptı.",
- eserler:["Zîc-i Uluğ Bey çalışmalarına katkı","Risâle fi'l-Hey'e","Fethiyye","Muhammediyye (hesap)","Şerhu't-Tecrîd"],savaslar:[]},
-{id:"fatih",ad:"Fatih Sultan Mehmed",yil:"1432 – 1481",etiket:["Hükümdar","Komutan","Şair"],il:"İstanbul",
- mekan:"Fatih Camii, Fatih Türbesi",sehir:"Fatih – İstanbul",lat:41.0193,lng:28.9497,gorsel:"",soz:"",
- ozet:"Osmanlı padişahı; 1453'te İstanbul'u fethetti. Şiirlerinde “Avnî” mahlasını kullandı.",
- eserler:["Rumeli Hisarı (1452)","Fatih Külliyesi","Topkapı Sarayı","Avnî mahlaslı Divan"],savaslar:["İstanbul'un Fethi (1453)","Otlukbeli Savaşı (1473)"]},
-{id:"sinan",ad:"Mimar Sinan",yil:"~1490 – 1588",etiket:["Mimar"],il:"İstanbul",
- mekan:"Mimar Sinan Türbesi",sehir:"Süleymaniye – İstanbul",lat:41.0170,lng:28.9631,gorsel:"",
- soz:"Şehzade çıraklık, Süleymaniye kalfalık, Selimiye ustalık eserimdir.",sozNot:"Ona atfedilir.",
- ozet:"Osmanlı baş mimarı; yüzlerce yapının mimarı.",eserler:["Şehzade Camii","Süleymaniye Camii","Selimiye Camii (Edirne)","Mihrimah Sultan camileri"],savaslar:[]},
-{id:"barbaros",ad:"Barbaros Hayreddin Paşa",yil:"~1478 – 1546",etiket:["Komutan","Denizci"],il:"İstanbul",
- mekan:"Barbaros Türbesi",sehir:"Beşiktaş – İstanbul",lat:41.0428,lng:29.0068,gorsel:"",soz:"",
- ozet:"Osmanlı kaptan-ı deryası; Akdeniz'de Osmanlı deniz hâkimiyetini kurdu.",
- eserler:["Osmanlı donanmasının yeniden yapılandırılması","Gazavât-ı Hayreddin Paşa (anlattıkları)"],savaslar:["Preveze Deniz Savaşı (1538)"]},
-{id:"mevlana",ad:"Mevlânâ Celâleddîn-i Rûmî",yil:"1207 – 1273",etiket:["Din insanı","Şair","Düşünür"],il:"Konya",
- mekan:"Mevlânâ Türbesi (Kubbe-i Hadrâ)",sehir:"Karatay, Konya",lat:37.8708,lng:32.5048,gorsel:"",
- soz:"Hamdım, piştim, yandım.",sozNot:"Hayatını özetleyen söz olarak bilinir.",
- ozet:"Mutasavvıf ve şair; Mevlevîlik onun öğretisi üzerine kuruldu.",eserler:["Mesnevî","Dîvân-ı Kebîr","Fîhi Mâ Fîh","Mektûbât","Mecâlis-i Seb‘a"],savaslar:[]},
-{id:"sems",ad:"Şems-i Tebrîzî",yil:"? – ~1248",etiket:["Din insanı","Düşünür"],il:"Konya",
- mekan:"Şems-i Tebrîzî Camii ve Türbesi",sehir:"Konya",lat:37.8745,lng:32.4981,gorsel:"",soz:"",
- ozet:"Mevlânâ'nın manevi hayatını derinden etkileyen mutasavvıf. Konya'daki türbesi onun makamı olarak kabul edilir; kabrinin yeri tartışmalıdır.",
- eserler:["Makâlât (sohbetlerinin derlemesi)"],savaslar:[]},
-{id:"konevi",ad:"Sadreddîn-i Konevî",yil:"1210 – 1274",etiket:["Din insanı","Düşünür"],il:"Konya",
- mekan:"Sadreddin Konevî Camii ve Türbesi",sehir:"Konya",lat:37.8697,lng:32.4905,gorsel:"",soz:"",
- ozet:"İbnü'l-Arabî'nin öğrencisi ve üvey oğlu; Anadolu'da tasavvuf düşüncesinin önde gelen isimlerinden.",
- eserler:["Miftâhu'l-Gayb","en-Nusûs","el-Fükûk"],savaslar:[]},
-{id:"keykubad",ad:"I. Alâeddin Keykubad",yil:"~1190 – 1237",etiket:["Hükümdar","Komutan"],il:"Konya",
- mekan:"Alâeddin Camii avlusundaki Selçuklu Sultanlar Türbesi",sehir:"Alâeddin Tepesi, Konya",lat:37.8731,lng:32.4931,gorsel:"",soz:"",
- ozet:"Anadolu Selçuklu Devleti'nin en parlak döneminin sultanı.",
- eserler:["Alanya Kalesi ve Tersanesi","Kubadabad Sarayı","Sultanhanı kervansarayları"],savaslar:["Yassıçemen Savaşı (1230)"]},
-{id:"tugrul",ad:"Tuğrul Bey",yil:"990 – 1063",etiket:["Hükümdar","Komutan"],il:"Rey (Tahran)",
- mekan:"Tuğrul Kümbeti (Burc-i Tuğrul)",sehir:"Rey, Tahran – İran",lat:35.5950,lng:51.4447,gorsel:"",soz:"",
- ozet:"Büyük Selçuklu Devleti'nin kurucusu. 1055'te Bağdat'a girerek Abbasi halifesini Selçuklu himayesine aldı. Portresi Türkmenistan banknotlarında da yer almıştır.",
- eserler:["Büyük Selçuklu Devleti'nin kuruluşu (1040)","Abbasi halifeliği üzerinde Selçuklu hâkimiyeti (1055)"],
- savaslar:["Dandanakan Savaşı (1040)","Pasinler Savaşı (1048)","Bağdat seferi (1055)"],ekstra:"Rey'deki kümbetin Tuğrul Bey'e ait olduğu geleneksel olarak kabul edilir."},
-{id:"geylani",ad:"Abdülkadir Geylânî",yil:"1077 – 1166",etiket:["Din insanı","Düşünür"],il:"Bağdat",
- mekan:"Kâdiriyye Camii ve türbesi",sehir:"Bağdat, Irak",lat:33.3381,lng:44.4019,gorsel:"",soz:"",
- ozet:"Hanbelî fakih ve mutasavvıf; Kâdiriyye tarikatı onun adıyla anılır.",eserler:["el-Gunye li-Tâlibî Tarîki'l-Hak","Fütûhu'l-Gayb","el-Fethu'r-Rabbânî"],savaslar:[]},
-{id:"hayyam",ad:"Ömer Hayyâm",yil:"1048 – 1131",etiket:["Bilim insanı","Şair","Düşünür"],il:"Nişabur",
- mekan:"Ömer Hayyâm Türbesi",sehir:"Nişabur, İran",lat:36.1978,lng:58.8239,gorsel:"",soz:"",
- ozet:"Matematikçi, astronom ve şair. Sultan Melikşah için hazırlanan Celâlî takviminin hazırlayıcıları arasındadır.",
- eserler:["Rubâiyyât","Cebir ve Mukabele Risalesi (kübik denklemler)","Celâlî Takvimi"],savaslar:[]},
-{id:"einstein",ad:"Albert Einstein",yil:"1879 – 1955",etiket:["Bilim insanı","Düşünür"],il:"Princeton",
- mekan:"Mezarı yok – külleri açıklanmayan bir yere serpildi",sehir:"Princeton, ABD",lat:40.3317,lng:-74.6680,gorsel:"",
- soz:"Hayal gücü bilgiden daha önemlidir.",sozNot:"1929 tarihli bir röportajdan.",
- ozet:"Kuramsal fizikçi. Haritada, hayatının son yıllarını geçirdiği Princeton'daki İleri Araştırmalar Enstitüsü gösterilir.",
- eserler:["Özel görelilik kuramı (1905)","Fotoelektrik etki – 1921 Nobel Fizik Ödülü","Genel görelilik kuramı (1915)","E = mc²"],savaslar:[]},
-{id:"haci-bektas",ad:"Hacı Bektâş-ı Velî",yil:"13. yy",etiket:["Din insanı","Düşünür"],il:"Nevşehir",
- mekan:"Hacı Bektâş-ı Velî Külliyesi",sehir:"Hacıbektaş, Nevşehir",lat:38.9418,lng:34.5590,gorsel:"",
- soz:"Eline, diline, beline sahip ol.",sozNot:"Ona atfedilir.",ozet:"Anadolu'da Bektaşîlik geleneğinin dayandığı mutasavvıf.",eserler:["Makâlât"],savaslar:[]},
-{id:"ibn-sina",ad:"İbn Sînâ",yil:"980 – 1037",etiket:["Bilim insanı","Düşünür"],il:"Hemedan",
- mekan:"İbn Sînâ Anıt Mezarı",sehir:"Hemedan, İran",lat:34.7983,lng:48.5148,gorsel:"",soz:"",
- ozet:"Hekim ve filozof; Batı'da Avicenna olarak bilinir.",eserler:["el-Kânûn fi't-Tıb","Kitâbü'ş-Şifâ","Kitâbü'n-Necât"],savaslar:[]},
-{id:"ulug-bey",ad:"Uluğ Bey",yil:"1394 – 1449",etiket:["Hükümdar","Bilim insanı"],il:"Semerkant",
- mekan:"Gûr-i Emîr",sehir:"Semerkant, Özbekistan",lat:39.6484,lng:66.9691,gorsel:"",soz:"",
- ozet:"Timurlu hükümdarı ve astronom; Ali Kuşçu'nun hocası.",eserler:["Semerkant Rasathanesi","Zîc-i Uluğ Bey (yıldız kataloğu)","Uluğ Bey Medresesi"],savaslar:[]}
-];
+const KISILER=Array.isArray(window.MIRATLAS_KISILER)?window.MIRATLAS_KISILER:[];
+const ROTALAR=Array.isArray(window.MIRATLAS_ROTALAR)?window.MIRATLAS_ROTALAR:[];
+const TURLER=["Türbe","Kabir","Kümbet","Anıt mezar","Külliye","Makam","Müze"];
+/* 81 il → coğrafi bölge */
+const BOLGE=(()=>{const m={},d={
+ "Marmara":"İstanbul Edirne Kırklareli Tekirdağ Çanakkale Kocaeli Yalova Sakarya Bilecik Bursa Balıkesir",
+ "Ege":"İzmir Manisa Aydın Denizli Muğla Afyonkarahisar Kütahya Uşak",
+ "Akdeniz":"Antalya Isparta Burdur Mersin Adana Hatay Osmaniye Kahramanmaraş",
+ "İç Anadolu":"Ankara Konya Kayseri Eskişehir Sivas Kırıkkale Aksaray Karaman Kırşehir Niğde Nevşehir Yozgat Çankırı",
+ "Karadeniz":"Bolu Düzce Zonguldak Karabük Bartın Kastamonu Sinop Çorum Amasya Samsun Tokat Ordu Giresun Gümüşhane Trabzon Bayburt Rize Artvin",
+ "Doğu Anadolu":"Erzurum Erzincan Kars Ardahan Iğdır Ağrı Malatya Elazığ Bingöl Tunceli Muş Bitlis Van Hakkari",
+ "Güneydoğu Anadolu":"Gaziantep Adıyaman Kilis Şanlıurfa Diyarbakır Mardin Batman Siirt Şırnak"};
+ Object.entries(d).forEach(([b,l])=>l.split(" ").forEach(i=>m[i.toLocaleLowerCase("tr")]=b));return m})();
+const bolgeOf=il=>BOLGE[String(il||"").trim().toLocaleLowerCase("tr")]||"Yurt dışı";
+const BOLGE_SIRA=["Marmara","Ege","Akdeniz","İç Anadolu","Karadeniz","Doğu Anadolu","Güneydoğu Anadolu","Yurt dışı"];
 
 /* ===================== yardımcılar ===================== */
 const $=s=>document.querySelector(s);
@@ -359,7 +350,8 @@ function makeMap(el,o){
    fly(a,b,z){m.panTo({lat:a,lng:b});m.setZoom(z)},
    fit(ps){if(!ps.length)return;const bd=new google.maps.LatLngBounds();ps.forEach(p=>bd.extend({lat:p.lat,lng:p.lng}));m.fitBounds(bd,40);if(ps.length===1)m.setZoom(15)},
    onClick(cb){m.addListener("click",e=>cb(e.latLng.lat(),e.latLng.lng()))},
-   route(pts,click){this.clearRoute();route.push(new google.maps.Polyline({path:pts.map(p=>({lat:p.lat,lng:p.lng})),map:m,strokeColor:"#1f4fa0",strokeWeight:4,strokeOpacity:.85,icons:[{icon:{path:google.maps.SymbolPath.FORWARD_CLOSED_ARROW,scale:3},repeat:"90px"}]}));
+   route(pts,click,geom){this.clearRoute();const path=(geom&&geom.length>1?geom:pts.map(p=>[p.lat,p.lng])).map(([a,b])=>({lat:a,lng:b}));
+    route.push(new google.maps.Polyline({path,map:m,strokeColor:"#1f4fa0",strokeWeight:geom?5:4,strokeOpacity:geom?.9:.7,icons:[{icon:{path:google.maps.SymbolPath.FORWARD_CLOSED_ARROW,scale:3},repeat:"120px"}]}));
     pts.forEach((p,i)=>{const mk=new google.maps.Marker({position:{lat:p.lat,lng:p.lng},map:m,zIndex:2000,label:{text:p.me?"•":String(p.n),color:"#fff",fontWeight:"700"},icon:{...dot(p.me?"#127f86":"#1f4fa0"),scale:14},title:p.ad||""});if(click&&!p.me)mk.addListener("click",()=>click(p.id));route.push(mk)});this.fit(pts)},
    clearRoute(){route.forEach(x=>x.setMap(null));route=[]},resize(){},raw:m};
  }
@@ -373,21 +365,27 @@ function makeMap(el,o){
   fly(a,b,z){m.flyTo([a,b],z,{duration:.8})},
   fit(ps){if(!ps.length)return;ps.length===1?m.setView([ps[0].lat,ps[0].lng],15):m.fitBounds(ps.map(p=>[p.lat,p.lng]),{padding:[40,40],maxZoom:16})},
   onClick(cb){m.on("click",e=>cb(e.latlng.lat,e.latlng.lng))},
-  route(pts,click){this.clearRoute();rl=L.layerGroup().addTo(m);L.polyline(pts.map(p=>[p.lat,p.lng]),{color:"#1f4fa0",weight:4,dashArray:"8 8"}).addTo(rl);
+  route(pts,click,geom){this.clearRoute();rl=L.layerGroup().addTo(m);
+   if(geom&&geom.length>1){L.polyline(geom,{color:"#fff",weight:8,opacity:.8}).addTo(rl);L.polyline(geom,{color:"#1f4fa0",weight:5,opacity:.95}).addTo(rl)}
+   else L.polyline(pts.map(p=>[p.lat,p.lng]),{color:"#1f4fa0",weight:4,dashArray:"8 8"}).addTo(rl);
    pts.forEach(p=>{const mk=L.marker([p.lat,p.lng],{zIndexOffset:2000,icon:L.divIcon({className:"",html:`<div class="num${p.me?" me":""}">${p.me?"●":p.n}</div>`,iconSize:[30,30]})}).addTo(rl);if(p.ad)mk.bindTooltip(esc(p.ad));if(click&&!p.me)mk.on("click",()=>click(p.id))});this.fit(pts)},
   clearRoute(){if(rl){rl.remove();rl=null}},resize(){m.invalidateSize()},raw:m};
 }
 
 /* ===================== DURUM ===================== */
 let db,map,custom=[],approved=[],pending=[],isAdmin=false,unPend=null,firstPend=true;
-let active=new Set(),query="",current=null,markers={},routeOn=false,me=null;
+let active=new Set(),activeTur=new Set(),region="",sortBy="ad",query="",current=null,markers={},routeOn=false,me=null,_pc=null;
 
+const yearOf=p=>{const m=String(p.yil||"").match(/\d{3,4}/);if(m)return+m[0];const c=String(p.yil||"").match(/(\d{1,2})\.\s*yy/);return c?(+c[1]-1)*100+50:9999};
+function norm(p){return{...p,etiket:arr(p.etiket),eserler:arr(p.eserler),savaslar:arr(p.savaslar),ilgili:arr(p.ilgili),
+ tur:TURLER.includes(p.tur)?p.tur:"Türbe",bolge:bolgeOf(p.il),yaklasik:!!p.yaklasik}}
 function people(){
+ if(_pc)return _pc;
  const m=new Map(KISILER.map(p=>[p.id,p]));
  custom.forEach(c=>{if(!c||!c.id)return;if(c.silindi){m.delete(c.id);return}
   const lat=Number(c.lat),lng=Number(c.lng);if(!isFinite(lat)||!isFinite(lng))return;
-  m.set(c.id,{...(m.get(c.id)||{}),...c,lat,lng,etiket:arr(c.etiket),eserler:arr(c.eserler),savaslar:arr(c.savaslar)})});
- return[...m.values()].sort((a,b)=>a.ad.localeCompare(b.ad,"tr"));
+  m.set(c.id,{...(m.get(c.id)||{}),...c,lat,lng})});
+ return _pc=[...m.values()].filter(p=>p&&p.ad).map(norm).sort((a,b)=>a.ad.localeCompare(b.ad,"tr"));
 }
 const byId=id=>people().find(p=>p.id===id);
 const tags=()=>[...new Set(people().flatMap(p=>p.etiket))].sort((a,b)=>a.localeCompare(b,"tr"));
@@ -396,14 +394,39 @@ const tags=()=>[...new Set(people().flatMap(p=>p.etiket))].sort((a,b)=>a.localeC
 function renderTags(){
  $("#tags").innerHTML=`<button class="chip" data-t="" aria-pressed="${active.size===0}">Tümü</button>`+
   tags().map(t=>`<button class="chip" data-t="${esc(t)}" aria-pressed="${active.has(t)}">${esc(t)}</button>`).join("");
+ const cnt={};people().forEach(p=>cnt[p.tur]=(cnt[p.tur]||0)+1);
+ $("#types").innerHTML=`<button class="chip" data-tur="" aria-pressed="${activeTur.size===0}">Hepsi</button>`+
+  TURLER.filter(t=>cnt[t]).map(t=>`<button class="chip" data-tur="${esc(t)}" aria-pressed="${activeTur.has(t)}">${esc(t)} <span class="sub">${cnt[t]}</span></button>`).join("");
+ const rc={};people().forEach(p=>rc[p.bolge]=(rc[p.bolge]||0)+1);const sel=$("#region");
+ sel.innerHTML=`<option value="">Tüm bölgeler (${people().length})</option>`+
+  `<option value="TR">Yalnızca Türkiye (${people().filter(p=>p.bolge!=="Yurt dışı").length})</option>`+
+  BOLGE_SIRA.filter(b=>rc[b]).map(b=>`<option value="${esc(b)}">${esc(b)} (${rc[b]})</option>`).join("");
+ sel.value=region;
 }
-function filtered(){const q=tr(query);return people().filter(p=>(active.size===0||p.etiket.some(t=>active.has(t)))&&(!q||tr([p.ad,p.asil,p.sehir,p.il,p.mekan,...p.eserler].join(" ")).includes(q)))}
+function renderStats(){
+ const ps=people(),tr_=ps.filter(p=>p.bolge!=="Yurt dışı");
+ $("#stats").innerHTML=`<span><b>${ps.length}</b> kişi</span><span><b>${new Set(tr_.map(p=>p.il)).size}</b> ilde ${tr_.length} mekân</span><span><b>${new Set(ps.filter(p=>p.bolge==="Yurt dışı").map(p=>p.il)).size}</b> yurt dışı şehir</span><span><b>${themes().length}</b> tematik rota</span>`;
+}
+function filtered(){
+ const q=tr(query);
+ const ps=people().filter(p=>(active.size===0||p.etiket.some(t=>active.has(t)))&&(activeTur.size===0||activeTur.has(p.tur))&&
+  (!region||(region==="TR"?p.bolge!=="Yurt dışı":p.bolge===region))&&
+  (!q||tr([p.ad,p.asil,p.sehir,p.il,p.mekan,p.tur,p.bolge,...p.etiket,...p.eserler,...p.ilgili].join(" ")).includes(q)));
+ if(sortBy==="il")ps.sort((a,b)=>BOLGE_SIRA.indexOf(a.bolge)-BOLGE_SIRA.indexOf(b.bolge)||a.il.localeCompare(b.il,"tr")||a.ad.localeCompare(b.ad,"tr"));
+ if(sortBy==="yil")ps.sort((a,b)=>yearOf(a)-yearOf(b));
+ if(sortBy==="yakin"&&me)ps.sort((a,b)=>hav(me,a)-hav(me,b));
+ return ps;
+}
 function avatar(p){const g=safeImg(p.gorsel);return g?`<img class="av" src="${esc(g)}" alt="">`:`<span class="av">${esc(ini(p.ad))}</span>`}
+const fmtKm=k=>k<1?Math.round(k*1000)+" m":(k<10?k.toFixed(1).replace(".",","):Math.round(k).toLocaleString("tr-TR"))+" km";
 function renderList(){
- const ps=filtered();$("#count").textContent=`${ps.length} kişi`;
- $("#list").innerHTML=ps.map(p=>`<li><button class="it${current===p.id?" on":""}" data-id="${esc(p.id)}">${avatar(p)}
-  <span><span class="nm">${esc(p.ad)}</span><div class="sub">${esc(p.sehir)} · ${esc(p.yil)}</div>
-  <div class="mini">${p.etiket.map(t=>`<span>${esc(t)}</span>`).join("")}</div></span></button></li>`).join("")||`<li class="sub" style="padding:16px">Sonuç yok.</li>`;
+ const ps=filtered();$("#count").textContent=`${ps.length} kişi`+(active.size||activeTur.size||region||query?" (filtreli)":"");
+ let lastGrp="";
+ $("#list").innerHTML=ps.map(p=>{let h="";const g=sortBy==="il"?`${p.bolge} · ${p.il}`:"";
+  if(g&&g!==lastGrp){lastGrp=g;h=`<li class="tlabel" style="padding:8px 10px 0">${esc(g)}</li>`}
+  return h+`<li><button class="it${current===p.id?" on":""}" data-id="${esc(p.id)}">${avatar(p)}
+  <span><span class="nm">${esc(p.ad)}</span><div class="sub">${esc(p.sehir)} · ${esc(p.yil)}${sortBy==="yakin"&&me?` · <b>${fmtKm(hav(me,p))}</b>`:""}</div>
+  <div class="mini"><span style="background:light-dark(#fdf1ee,#3a2224);color:var(--coral)">${esc(p.tur)}</span>${p.etiket.map(t=>`<span>${esc(t)}</span>`).join("")}</div></span></button></li>`}).join("")||`<li class="sub" style="padding:16px">Sonuç yok.</li>`;
  const ids=new Set(ps.map(p=>p.id));Object.entries(markers).forEach(([id,mk])=>mk.show(!routeOn&&ids.has(id)));
  return ps;
 }
@@ -412,12 +435,13 @@ function rebuildMarkers(){
  people().forEach(p=>markers[p.id]=map.marker(p,()=>openDetail(p.id)));
  if(current&&markers[current])markers[current].setOn(true);
 }
-function refreshAll(){renderTags();rebuildMarkers();renderList();if(routeOn)renderRoute();fillCities()}
+function refreshAll(){_pc=null;renderTags();renderStats();rebuildMarkers();renderList();fillCities();renderThemes();renderPlanBadge();if(routeOn)renderRoute()}
 
 /* ===================== DETAY ===================== */
 const gm=p=>`https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`;
 const gmDir=p=>`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
 const gmPano=p=>`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${p.lat},${p.lng}`;
+const gmName=t=>`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(t)}`;
 
 function openDetail(id){
  const p=byId(id);if(!p)return;
@@ -429,10 +453,11 @@ function openDetail(id){
  <div class="hero">
   <div class="ph">${g?`<img src="${esc(g)}" alt="${esc(p.mekan)}">`:`<span class="ini">${esc(ini(p.ad))}</span>`}</div>
   <div class="hd">
-   <div class="mini">${p.etiket.map(t=>`<span>${esc(t)}</span>`).join("")}</div>
+   <div class="mini"><span class="tag-tur">${esc(p.tur)}</span>${p.etiket.map(t=>`<span>${esc(t)}</span>`).join("")}</div>
    <h2 id="dname" style="margin-top:8px">${esc(p.ad)}</h2>
    ${p.asil?`<div class="when">Asıl adı: ${esc(p.asil)}</div>`:""}<div class="when">${esc(p.yil)}</div>
-   <div style="margin-top:12px;font-weight:500">${esc(p.mekan)}<br><span class="sub">${esc(p.sehir)}</span></div>
+   <div style="margin-top:12px;font-weight:500">${esc(p.mekan)}<br><span class="sub">${esc(p.sehir)} · ${esc(p.bolge)}</span></div>
+   <div class="row" style="margin-top:12px"><button class="btn" id="planAdd" style="min-height:40px">${inPlan(p.id)?"✓ Rotamda":"+ Rotama ekle"}</button></div>
    ${p.soz?`<blockquote>“${esc(p.soz)}”${p.sozNot?`<small>${esc(p.sozNot)}</small>`:""}</blockquote>`:""}
   </div>
  </div>
@@ -441,10 +466,13 @@ function openDetail(id){
    <h3>Hakkında</h3><p>${esc(p.ozet)}</p>${p.ekstra?`<p class="sub">${esc(p.ekstra)}</p>`:""}${p.kaynak?`<p class="sub">Kaynak: ${esc(p.kaynak)}</p>`:""}
    ${p.eserler.length?`<h3>Önemli eserleri</h3><ul>${p.eserler.map(e=>`<li>${esc(e)}</li>`).join("")}</ul>`:""}
    ${p.savaslar.length?`<h3>Savaşları</h3><ul>${p.savaslar.map(e=>`<li>${esc(e)}</li>`).join("")}</ul>`:""}
+   ${p.ilgili.length?`<h3>İlgili müze ve ziyaret yerleri</h3><ul>${p.ilgili.map(e=>`<li><a href="${gmName(e)}" target="_blank" rel="noopener">${esc(e)}</a></li>`).join("")}</ul>`:""}
+   ${near(p).length?`<h3>Yakındaki diğer mekânlar</h3><ul>${near(p).map(([q,d])=>`<li><a href="#${esc(q.id)}" data-go="${esc(q.id)}">${esc(q.ad)}</a> <span class="sub">· ${esc(q.tur)} · ${fmtKm(d)}</span></li>`).join("")}</ul>`:""}
   </div>
   <div>
-   <h3>Kabrin konumu</h3><div class="mapbox" id="dmap"></div>
-   <div class="links"><a href="${gm(p)}" target="_blank" rel="noopener">Google Maps'te aç</a><a href="${gmDir(p)}" target="_blank" rel="noopener">Yol tarifi</a></div>
+   <h3>Konum</h3><div class="mapbox" id="dmap"></div>
+   ${p.yaklasik?`<div class="warn">Bu konum yaklaşıktır. Gitmeden önce “Adıyla ara” bağlantısıyla doğrulayın; doğru konumu biliyorsanız fotoğraf notunda belirtebilirsiniz.</div>`:""}
+   <div class="links"><a href="${gm(p)}" target="_blank" rel="noopener">Google Maps'te aç</a><a href="${gmDir(p)}" target="_blank" rel="noopener">Yol tarifi</a><a href="${gmName(p.mekan+", "+p.sehir)}" target="_blank" rel="noopener">Adıyla ara</a></div>
    <h3>Sokak Görünümü</h3><div id="sv"></div>
   </div>
  </div>
@@ -461,6 +489,8 @@ function openDetail(id){
  const dm=makeMap($("#dmap"),{lat:p.lat,lng:p.lng,zoom:16});dm.marker(p).setOn(true);setTimeout(()=>dm.resize(),60);
  streetView(p);renderGallery();
  $("#share").addEventListener("submit",e=>sendPhoto(e,p));
+ $("#planAdd").onclick=e=>{togglePlan(p.id);e.target.textContent=inPlan(p.id)?"✓ Rotamda":"+ Rotama ekle"};
+ $("#dbox").querySelectorAll("[data-go]").forEach(a=>a.onclick=e=>{e.preventDefault();openDetail(a.dataset.go)});
  try{history.replaceState(null,"","#"+id)}catch(e){}
 }
 function streetView(p){
@@ -487,13 +517,33 @@ async function sendPhoto(e,p){
 }
 
 /* ===================== ROTA MODU ===================== */
+let rmode="tema",themeId="",travel="auto",routeTok=0;
+const ROUTE_CACHE={};
+function near(p,maxKm=15,n=5){return people().filter(q=>q.id!==p.id).map(q=>[q,hav(p,q)]).filter(([,d])=>d<=maxKm).sort((a,b)=>a[1]-b[1]).slice(0,n)}
 function cityGroups(){const g={};people().forEach(p=>{const k=p.il||"Diğer";(g[k]=g[k]||[]).push(p)});return g}
 function fillCities(){
  const g=cityGroups(),sel=$("#city"),cur=sel.value;
- const ks=Object.keys(g).sort((a,b)=>g[b].length-g[a].length||a.localeCompare(b,"tr"));
- sel.innerHTML=ks.map(k=>`<option value="${esc(k)}">${esc(k)} (${g[k].length})</option>`).join("");
+ const ks=Object.keys(g).filter(k=>g[k].length>1).sort((a,b)=>{const ba=bolgeOf(a),bb=bolgeOf(b);return BOLGE_SIRA.indexOf(ba)-BOLGE_SIRA.indexOf(bb)||g[b].length-g[a].length||a.localeCompare(b,"tr")});
+ let html="",grp="";
+ ks.forEach(k=>{const b=bolgeOf(k);if(b!==grp){if(grp)html+="</optgroup>";html+=`<optgroup label="${esc(b)}">`;grp=b}html+=`<option value="${esc(k)}">${esc(k)} (${g[k].length})</option>`});
+ sel.innerHTML=html+(grp?"</optgroup>":"");
  if(ks.includes(cur))sel.value=cur;
 }
+/* Tematik rotalar: yalnızca en az iki durağı mevcut olanlar */
+function themes(){return ROTALAR.map(t=>({...t,ps:(t.duraklar||[]).map(byId).filter(Boolean)})).filter(t=>t.ps.length>1)}
+function renderThemes(){
+ const ts=themes();if(!themeId&&ts[0])themeId=ts[0].id;
+ $("#themes").innerHTML=ts.map(t=>`<button class="theme" data-th="${esc(t.id)}" aria-pressed="${t.id===themeId}"><div class="tt">${esc(t.ad)}</div>
+  <div class="rmeta"><span>${esc(t.bolge||"")}</span><span>${t.ps.length} durak</span><span>${t.gun||1} gün</span><span>${t.ulasim==="yaya"?"Yürüyüş":"Araç"}</span></div></button>`).join("")||`<p class="sub">Henüz tematik rota yok.</p>`;
+}
+/* Kendi rotam (tarayıcıda saklanır) */
+const PLAN_KEY="miratlas-plan-v1";
+let plan=(()=>{try{return JSON.parse(localStorage.getItem(PLAN_KEY))||[]}catch(e){return[]}})();
+const savePlan=()=>{try{localStorage.setItem(PLAN_KEY,JSON.stringify(plan))}catch(e){}renderPlanBadge()};
+const inPlan=id=>plan.includes(id);
+function togglePlan(id){if(inPlan(id)){plan=plan.filter(x=>x!==id);toast("Rotanızdan çıkarıldı.")}else{plan.push(id);toast(`Rotanıza eklendi (${plan.length} durak).`)}savePlan();if(routeOn&&rmode==="plan")renderRoute()}
+function renderPlanBadge(){const n=plan.filter(byId).length,b=$("#planBadge");b.hidden=!n;b.textContent=n;$("#planN").textContent=n?`(${n})`:""}
+
 /* En yakın komşu + 2-opt iyileştirmesi ile kısa sıralama */
 function order(ps,start){
  if(ps.length<2)return ps.slice();
@@ -501,30 +551,81 @@ function order(ps,start){
  if(!start){out.push(cur);rest=rest.filter(x=>x!==cur)}
  while(rest.length){let bi=0;rest.forEach((x,i)=>{if(hav(cur,x)<hav(cur,rest[bi]))bi=i});cur=rest.splice(bi,1)[0];out.push(cur)}
  const all=start?[start,...out]:out,len=a=>a.slice(1).reduce((s,x,i)=>s+hav(a[i],x),0);
- let best=all,imp=true;
- while(imp){imp=false;for(let i=1;i<best.length-2;i++)for(let k=i+1;k<best.length;k++){const t=[...best.slice(0,i),...best.slice(i,k+1).reverse(),...best.slice(k+1)];if(len(t)<len(best)-1e-6){best=t;imp=true}}}
+ let best=all,imp=true,guard=0;
+ while(imp&&guard++<200){imp=false;for(let i=1;i<best.length-2;i++)for(let k=i+1;k<best.length;k++){const t=[...best.slice(0,i),...best.slice(i,k+1).reverse(),...best.slice(k+1)];if(len(t)<len(best)-1e-6){best=t;imp=true}}}
  return start?best.slice(1):best;
 }
+function currentStops(){
+ if(rmode==="tema"){const t=themes().find(x=>x.id===themeId);if(!t)return{ps:[],t:null};return{ps:t.sirala?order(t.ps,me):t.ps,t}}
+ if(rmode==="sehir")return{ps:order(cityGroups()[$("#city").value]||[],me),t:null};
+ return{ps:plan.map(byId).filter(Boolean),t:null};
+}
+/* Yol rotası: OSRM (OpenStreetMap, anahtar gerektirmez). Hata olursa kuş uçuşu gösterilir. */
+async function roadRoute(pts,mode){
+ const key=mode+"|"+pts.map(p=>p.lat.toFixed(5)+","+p.lng.toFixed(5)).join(";");
+ if(ROUTE_CACHE[key])return ROUTE_CACHE[key];
+ const base=mode==="yaya"?"https://routing.openstreetmap.de/routed-foot/route/v1/foot/":"https://routing.openstreetmap.de/routed-car/route/v1/driving/";
+ const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),15000);
+ try{
+  const r=await fetch(base+pts.map(p=>`${p.lng},${p.lat}`).join(";")+"?overview=full&geometries=geojson&steps=false",{signal:ctl.signal});
+  const j=await r.json();if(j.code!=="Ok"||!j.routes||!j.routes[0])throw new Error(j.message||"rota yok");
+  const rt=j.routes[0],out={geom:rt.geometry.coordinates.map(([x,y])=>[y,x]),km:rt.distance/1000,min:rt.duration/60,legs:rt.legs.map(l=>({km:l.distance/1000,min:l.duration/60}))};
+  return ROUTE_CACHE[key]=out;
+ }finally{clearTimeout(tm)}
+}
+const fmtMin=m=>m<60?Math.max(1,Math.round(m))+" dk":(()=>{const h=Math.floor(m/60),r=Math.round(m%60);return h+" sa"+(r?" "+r+" dk":"")})();
 function renderRoute(){
- const city=$("#city").value,ps=cityGroups()[city]||[];
- const seq=order(ps,me),pts=[...(me?[{...me,me:true}]:[]),...seq.map((p,i)=>({...p,n:i+1}))];
- let km=0;for(let i=1;i<pts.length;i++)km+=hav(pts[i-1],pts[i]);
- const walk=km*1.3/4.5*60; // düz çizgi × 1,3 sokak katsayısı, 4,5 km/s yürüyüş
- $("#rsum").innerHTML=`<div><b>${seq.length}</b><span class="sub">durak</span></div><div><b>${km<1?Math.round(km*1000)+" m":km.toFixed(1).replace(".",",")+" km"}</b><span class="sub">kuş uçuşu</span></div><div><b>${walk<90?Math.round(walk)+" dk":(walk/60).toFixed(1).replace(".",",")+" sa"}</b><span class="sub">tahmini yürüyüş</span></div>`;
- $("#steps").innerHTML=pts.map((p,i)=>`${i?`<li class="leg">↓ ${(hav(pts[i-1],p)*1000<1000?Math.round(hav(pts[i-1],p)*1000)+" m":hav(pts[i-1],p).toFixed(1).replace(".",",")+" km")}</li>`:""}
-  <li>${p.me?`<div class="step"><span class="n" style="background:var(--turq)">●</span><span><span class="nm">Başlangıç: konumunuz</span></span></div>`:
-  `<button class="it step" data-id="${esc(p.id)}" style="border:0;background:none;width:100%;text-align:start;cursor:pointer"><span class="n">${p.n}</span><span><span class="nm">${esc(p.ad)}</span><div class="sub">${esc(p.mekan)}</div></span></button>`}</li>`).join("");
- /* Google Maps bağlantıları: bir bağlantıda en fazla 9 ara durak */
- const ll=p=>`${p.lat},${p.lng}`,links=[];
- for(let s=0;s<pts.length-1;s+=10){const ch=pts.slice(s,s+11);if(ch.length<2)break;
-  links.push(`https://www.google.com/maps/dir/?api=1&origin=${ll(ch[0])}&destination=${ll(ch[ch.length-1])}${ch.length>2?"&waypoints="+ch.slice(1,-1).map(ll).join("%7C"):""}&travelmode=walking`)}
- $("#rlinks").innerHTML=links.map((u,i)=>`<a href="${u}" target="_blank" rel="noopener">${links.length>1?`Google Maps'te yürüyüş rotası (${i+1}. bölüm)`:"Google Maps'te yürüyüş rotası"}</a>`).join("")||`<span class="sub">Rota için bu şehirde en az iki durak gerekir.</span>`;
- map.route(pts,openDetail);
+ const tok=++routeTok;
+ document.querySelectorAll(".seg [data-rm]").forEach(b=>b.setAttribute("aria-selected",b.dataset.rm===rmode));
+ document.querySelectorAll(".rbox").forEach(b=>b.classList.toggle("on",b.dataset.box===rmode));
+ document.querySelectorAll("#themes .theme").forEach(b=>b.setAttribute("aria-pressed",b.dataset.th===themeId));
+ const {ps:seq,t}=currentStops();
+ const pts=[...(me?[{...me,me:true}]:[]),...seq.map((p,i)=>({...p,n:i+1}))];
+ let crow=0;for(let i=1;i<pts.length;i++)crow+=hav(pts[i-1],pts[i]);
+ const mode=travel!=="auto"?travel:(t?t.ulasim:(crow>8?"arac":"yaya"));
+ $("#rdesc").textContent=t?t.aciklama:(rmode==="plan"&&!seq.length?"Rotanız boş. Bir kişinin sayfasını açıp “Rotama ekle” düğmesine basın.":"");
+ const draw=(R,st)=>{
+  const km=R?R.km:crow*(mode==="yaya"?1.3:1.35),drive=R?R.min:(mode==="yaya"?km/4.5*60:km/(()=>{const a=km/Math.max(1,pts.length-1);return a<10?28:a<40?50:75})()*60);
+  const visit=seq.length*(mode==="yaya"?20:30),total=drive+visit,days=t&&t.gun?t.gun:Math.max(1,Math.ceil(total/(8*60)));
+  $("#rsum").innerHTML=`<div><b>${seq.length}</b><span class="sub">durak</span></div><div><b>${fmtKm(km)}</b><span class="sub">${R?(mode==="yaya"?"yürüyüş yolu":"karayolu"):"tahmini"}</span></div><div><b>${fmtMin(drive)}</b><span class="sub">${mode==="yaya"?"yürüyüş":"sürüş"}</span></div>`;
+  $("#rstat").innerHTML=seq.length>1?`Ziyaretlerle birlikte yaklaşık ${fmtMin(total)}${days>1?` · önerilen: <b>${days} gün</b>`:""}${st==="wait"?" · yol hesaplanıyor…":st==="fail"?" · yol servisine ulaşılamadı; mesafe ve süre kuş uçuşundan tahmin edildi":""}`:"";
+  $("#steps").innerHTML=pts.map((p,i)=>{const L=R&&i?R.legs[i-1]:null,d=hav(pts[i-1]||p,p);
+   return `${i?`<li class="leg">↓ ${L?fmtKm(L.km)+" · "+fmtMin(L.min):fmtKm(d)+" kuş uçuşu"}</li>`:""}
+   <li>${p.me?`<div class="step"><span class="n" style="background:var(--turq)">●</span><span><span class="nm">Başlangıç: konumunuz</span></span></div>`:
+   `<div class="step"><button class="it" data-id="${esc(p.id)}" style="display:flex;gap:12px;border:0;background:none;text-align:start;cursor:pointer;padding:0;flex:1"><span class="n">${p.n}</span><span><span class="nm">${esc(p.ad)}</span><div class="sub">${esc(p.mekan)} · ${esc(p.il)}</div></span></button>${rmode==="plan"?`<button class="x2" data-rmv="${esc(p.id)}" aria-label="Rotadan çıkar">×</button>`:""}</div>`}</li>`}).join("");
+  /* Google Maps bağlantıları: bir bağlantıda en fazla 9 ara durak */
+  const ll=p=>`${p.lat},${p.lng}`,links=[];
+  for(let s=0;s<pts.length-1;s+=10){const ch=pts.slice(s,s+11);if(ch.length<2)break;
+   links.push(`https://www.google.com/maps/dir/?api=1&origin=${ll(ch[0])}&destination=${ll(ch[ch.length-1])}${ch.length>2?"&waypoints="+ch.slice(1,-1).map(ll).join("%7C"):""}&travelmode=${mode==="yaya"?"walking":"driving"}`)}
+  $("#rlinks").innerHTML=pts.length<2?`<span class="sub">Rota için en az iki durak gerekir.</span>`:
+   links.map((u,i)=>`<a href="${u}" target="_blank" rel="noopener">Google Maps'te aç${links.length>1?` (${i+1}. bölüm)`:""}</a>`).join("")+
+   `<a href="#" id="gpx" style="background:var(--cobalt)">GPX indir</a><a href="#" id="rshare" style="background:var(--cobalt)">Rotayı paylaş</a>`;
+  $("#gpx")?.addEventListener("click",e=>{e.preventDefault();gpx(pts,R)});
+  $("#rshare")?.addEventListener("click",e=>{e.preventDefault();shareRoute()});
+  map.route(pts,openDetail,R&&R.geom);
+ };
+ const canRoad=pts.length>1&&pts.length<=60;
+ draw(null,canRoad?"wait":null);
+ if(canRoad)roadRoute(pts,mode).then(R=>{if(tok===routeTok)draw(R)}).catch(e=>{console.warn("Rota servisi:",e);if(tok===routeTok)draw(null,"fail")});
+}
+function routeLink(){
+ const u=location.origin+location.pathname;
+ if(rmode==="tema")return u+"#rota/"+themeId;
+ if(rmode==="sehir")return u+"#sehir/"+encodeURIComponent($("#city").value);
+ return u+"#rotam/"+plan.join(",");
+}
+function shareRoute(){const u=routeLink();(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast("Rota bağlantısı kopyalandı."),()=>prompt("Bağlantıyı kopyalayın:",u))}
+function gpx(pts,R){
+ const x=s=>esc(s),name=rmode==="tema"?(themes().find(t=>t.id===themeId)||{}).ad:rmode==="sehir"?$("#city").value+" rotası":"Miratlas rotam";
+ const wpt=pts.filter(p=>!p.me).map(p=>`<wpt lat="${p.lat}" lon="${p.lng}"><name>${p.n}. ${x(p.ad)}</name><desc>${x(p.mekan)}</desc></wpt>`).join("\n");
+ const trk=(R&&R.geom?R.geom:pts.map(p=>[p.lat,p.lng])).map(([a,b])=>`<trkpt lat="${a}" lon="${b}"/>`).join("");
+ const xml=`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Miratlas" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>${x(name)}</name></metadata>\n${wpt}\n<trk><name>${x(name)}</name><trkseg>${trk}</trkseg></trk>\n</gpx>`;
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([xml],{type:"application/gpx+xml"}));a.download=(slug(name)||"rota")+".gpx";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);
 }
 function setRoute(on){
  routeOn=on;$("#routeBtn").setAttribute("aria-pressed",on);
  $("#listPane").style.display=on?"none":"";$("#routePane").style.display=on?"flex":"none";
- if(on){fillCities();renderRoute()}else{map.clearRoute();map.fit(renderList())}
+ if(on){fillCities();renderThemes();renderRoute()}else{routeTok++;map.clearRoute();map.fit(renderList())}
  renderList();
 }
 
@@ -544,8 +645,9 @@ function formHTML(p,pub){
   <div class="full"><div style="font-size:14px;font-weight:500;margin-bottom:4px">Etiketler</div>
    <div class="tagpick">${ts.map(t=>`<label class="chip" style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="tg" value="${esc(t)}" style="width:auto" ${et.includes(t)?"checked":""}>${esc(t)}</label>`).join("")}</div>
    <input name="yeniEtiket" maxlength="120" placeholder="Yeni etiketler (virgülle ayırın): Hattat, Tarihçi" style="margin-top:8px"></div>
-  <label>Mezar / türbe adı *<input name="mekan" required maxlength="200" value="${esc(p.mekan)}"></label>
-  <label>Adres / semt<input name="sehir" maxlength="200" value="${esc(p.sehir)}"></label>
+  <label>Mezar / türbe / müze adı *<input name="mekan" required maxlength="200" value="${esc(p.mekan)}"></label>
+  <label>Mekân türü<select name="tur">${TURLER.map(t=>`<option ${(p.tur||"Türbe")===t?"selected":""}>${t}</option>`).join("")}</select></label>
+  <label class="full">Adres / semt<input name="sehir" maxlength="200" value="${esc(p.sehir)}"></label>
   <div class="full"><div style="font-size:14px;font-weight:500;margin-bottom:4px">Konum * <span class="sub">— haritaya tıklayın veya Google Maps'ten kopyaladığınız koordinatı yapıştırın</span></div>
    <div class="pick"></div>
    <input name="ll" placeholder="41.0152, 28.9593" style="margin-top:8px" value="${p.lat!=null?esc(p.lat+", "+p.lng):""}"></div>
@@ -576,7 +678,7 @@ function bindForm(root,p,onSave){
   const b=f.querySelector("[type=submit]"),old=b.textContent;b.disabled=true;b.textContent="Kaydediliyor…";
   try{
    let gorsel=safeImg(p.gorsel);if(f.foto.files[0])gorsel=await shrink(f.foto.files[0],1200,.72);
-   const rec={ad:clip(f.ad.value,120),asil:clip(f.asil.value,120),yil:clip(f.yil.value,60),il:clip(f.il.value,60),etiket:et,
+   const rec={ad:clip(f.ad.value,120),asil:clip(f.asil.value,120),yil:clip(f.yil.value,60),il:clip(f.il.value,60),etiket:et,tur:TURLER.includes(f.tur.value)?f.tur.value:"Türbe",
     mekan:clip(f.mekan.value,200),sehir:clip(f.sehir.value,200),lat,lng,gorsel,soz:clip(f.soz.value,500),sozNot:clip(f.sozNot.value,200),
     ozet:clip(f.ozet.value,2000),eserler:lines(f.eserler.value),savaslar:lines(f.savaslar.value),ekstra:clip(f.ekstra.value,500),kaynak:clip(f.kaynak.value,300)};
    await onSave(rec,f);
@@ -625,7 +727,7 @@ function tabPending(){
   (S.length?S.map(o=>{const g=safeImg(o.gorsel);return `<div class="pend">
    ${g?`<img src="${esc(g)}" alt="">`:`<span class="av" style="width:140px;height:105px;border-radius:8px;font-size:32px">${esc(ini(o.ad))}</span>`}
    <div><b>${esc(o.ad)}</b> <span class="sub">· ${esc(o.il)} · ${esc(o.mekan)}</span>
-   <div class="sub">Öneren: ${esc(o.gonderen||"Belirtilmemiş")} · ${when(o.tarih)}</div>
+   <div class="sub">${esc(o.tur||"")} · Öneren: ${esc(o.gonderen||"Belirtilmemiş")} · ${when(o.tarih)}</div>
    <div class="mini">${arr(o.etiket).map(t=>`<span>${esc(t)}</span>`).join("")}</div>
    ${o.ozet?`<p style="margin:6px 0">${esc(clip(o.ozet,260))}${o.ozet.length>260?"…":""}</p>`:""}
    ${o.kaynak?`<div class="sub">Kaynak: ${esc(o.kaynak)}</div>`:`<div class="sub" style="color:var(--coral)">Kaynak belirtilmemiş</div>`}
@@ -645,7 +747,7 @@ function tabPending(){
   if(d.sno&&o)sure(t,()=>db.delSuggestion(o.id).then(()=>toast("Öneri reddedildi.")).catch(x=>toast(hata(x))));
  };
 }
-const FIELDS=["ad","asil","yil","il","etiket","mekan","sehir","lat","lng","gorsel","soz","sozNot","ozet","eserler","savaslar","ekstra","kaynak"];
+const FIELDS=["ad","asil","yil","il","etiket","tur","mekan","sehir","lat","lng","gorsel","soz","sozNot","ozet","eserler","savaslar","ekstra","kaynak"];
 async function publishSuggestion(o,rec){
  const r=rec||Object.fromEntries(FIELDS.map(k=>[k,o[k]??(["etiket","eserler","savaslar"].includes(k)?[]:"")]));
  await db.savePerson({...r,id:newId(r.ad),guncelleme:Date.now()});await db.delSuggestion(o.id);toast(`“${r.ad}” yayınlandı.`);
@@ -681,22 +783,42 @@ function onAdmin(v){
 /* ===================== MODALLAR & OLAYLAR ===================== */
 function openModal(id){$("#"+id).classList.add("open");document.body.style.overflow="hidden";setTimeout(()=>$("#"+id+" .x")?.focus(),30)}
 function closeModal(id){$("#"+id).classList.remove("open");if(!document.querySelector(".modal.open"))document.body.style.overflow="";if(id==="suggest")$("#sbox").innerHTML="";if(id==="detail")try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}}
+function locate(then){
+ if(!navigator.geolocation){toast("Tarayıcınız konum vermiyor.");return}
+ navigator.geolocation.getCurrentPosition(pos=>{me={lat:pos.coords.latitude,lng:pos.coords.longitude};$("#meBtn").textContent="Konumu kaldır";then&&then()},
+  ()=>toast("Konum alınamadı. Tarayıcı izinlerini kontrol edin."),{enableHighAccuracy:true,timeout:10000});
+}
 function bind(){
  $("#tags").addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;const t=b.dataset.t;if(!t)active.clear();else active.has(t)?active.delete(t):active.add(t);renderTags();map.fit(renderList())});
+ $("#types").addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;const t=b.dataset.tur;if(!t)activeTur.clear();else activeTur.has(t)?activeTur.delete(t):activeTur.add(t);renderTags();map.fit(renderList())});
+ $("#region").onchange=e=>{region=e.target.value;map.fit(renderList())};
+ $("#sort").onchange=e=>{sortBy=e.target.value;if(sortBy==="yakin"&&!me)locate(()=>renderList());else renderList()};
  $("#q").addEventListener("input",e=>{query=e.target.value;renderList()});
  $("#list").addEventListener("click",e=>{const b=e.target.closest("[data-id]");if(b)openDetail(b.dataset.id)});
- $("#steps").addEventListener("click",e=>{const b=e.target.closest("[data-id]");if(b)openDetail(b.dataset.id)});
+ $("#steps").addEventListener("click",e=>{const r=e.target.closest("[data-rmv]");if(r){togglePlan(r.dataset.rmv);return}const b=e.target.closest("[data-id]");if(b)openDetail(b.dataset.id)});
+ document.querySelector(".seg").addEventListener("click",e=>{const b=e.target.closest("[data-rm]");if(b){rmode=b.dataset.rm;renderRoute()}});
+ $("#themes").addEventListener("click",e=>{const b=e.target.closest("[data-th]");if(b){themeId=b.dataset.th;renderRoute()}});
+ $("#travel").onchange=e=>{travel=e.target.value;renderRoute()};
+ $("#planSort").onclick=()=>{plan=order(plan.map(byId).filter(Boolean),me).map(p=>p.id);savePlan();renderRoute();toast("Duraklar en kısa sıraya dizildi.")};
+ $("#planClear").onclick=e=>sure(e.target,()=>{plan=[];savePlan();renderRoute();e.target.textContent="Temizle";delete e.target.dataset.sure});
+ $("#planShare").onclick=()=>{if(!plan.length){toast("Önce rotanıza durak ekleyin.");return}shareRoute()};
  $("#routeBtn").onclick=()=>setRoute(!routeOn);
- $("#city").onchange=()=>{me=null;$("#meBtn").textContent="Konumumdan başla";renderRoute()};
- $("#meBtn").onclick=()=>{if(me){me=null;$("#meBtn").textContent="Konumumdan başla";renderRoute();return}
-  if(!navigator.geolocation){toast("Tarayıcınız konum vermiyor.");return}
-  navigator.geolocation.getCurrentPosition(pos=>{me={lat:pos.coords.latitude,lng:pos.coords.longitude};$("#meBtn").textContent="Konumu kaldır";renderRoute()},()=>toast("Konum alınamadı. Tarayıcı izinlerini kontrol edin."),{enableHighAccuracy:true,timeout:10000})};
+ $("#city").onchange=()=>renderRoute();
+ $("#meBtn").onclick=()=>{if(me){me=null;$("#meBtn").textContent="Konumumdan başla";renderRoute();return}locate(()=>renderRoute())};
  $("#suggestBtn").onclick=openSuggest;
  $("#adminBtn").onclick=()=>{if(isAdmin&&waiting()){resetForm();atab="bildirim"}renderAdmin();openModal("admin")};
  document.addEventListener("click",e=>{const c=e.target.closest("[data-close]");if(c)closeModal(c.dataset.close);if(e.target.classList.contains("modal"))closeModal(e.target.id)});
  addEventListener("keydown",e=>{if(e.key==="Escape"){const o=[...document.querySelectorAll(".modal.open")].pop();if(o)closeModal(o.id)}});
 }
 
+function openFromHash(){
+ const h=decodeURIComponent(location.hash.slice(1));if(!h)return;
+ const [k,v]=h.split("/");
+ if(k==="rota"&&v&&themes().some(t=>t.id===v)){themeId=v;rmode="tema";setRoute(true);return}
+ if(k==="sehir"&&v){rmode="sehir";setRoute(true);$("#city").value=v;renderRoute();return}
+ if(k==="rotam"&&v){const ids=v.split(",").filter(byId);if(ids.length){plan=ids;savePlan();rmode="plan";setRoute(true)}return}
+ if(byId(h)&&current!==h)openDetail(h);
+}
 function start(){
  try{if(CONFIG.FIREBASE&&!window.firebase)throw new Error("Firebase kütüphanesi yüklenemedi");db=CONFIG.FIREBASE?fireDB():demoDB()}
  catch(e){console.error(e);db=demoDB();setTimeout(()=>toast("Firebase'e bağlanılamadı ("+e.message+"). Site geçici olarak demo modunda."),300)}
@@ -706,7 +828,7 @@ function start(){
  db.onPeople(list=>{custom=list;refreshAll();if(current&&$("#detail").classList.contains("open")&&!byId(current))closeModal("detail")});
  db.onApproved(list=>{approved=list;renderGallery();if(isAdmin&&$("#admin").classList.contains("open")&&atab==="bildirim")renderAdmin()});
  db.onAuth(onAdmin);
- const h=decodeURIComponent(location.hash.slice(1));if(h&&byId(h))openDetail(h);
+ openFromHash();addEventListener("hashchange",openFromHash);
 }
 
 /* ===================== YÜKLEME ===================== */
@@ -714,8 +836,11 @@ const load=src=>new Promise((ok,no)=>{const s=document.createElement("script");s
 (async()=>{
  if(CONFIG.FIREBASE){const v="10.14.1",b=`https://www.gstatic.com/firebasejs/${v}/`;
   try{await load(b+"firebase-app-compat.js");await Promise.all([load(b+"firebase-auth-compat.js"),load(b+"firebase-firestore-compat.js")])}catch(e){console.error("Firebase yüklenemedi",e)}}
- if(CONFIG.GOOGLE_MAPS_API_KEY){
-  window.gm_authFailure=()=>toast("Google Maps anahtarı bu adreste çalışmıyor. Google Cloud'da anahtarın web sitesi kısıtlamasını ve faturalandırmayı kontrol edin.");
+ const GM_OFF="miratlas-gm-off",gmOff=(()=>{try{return Date.now()-Number(localStorage.getItem(GM_OFF)||0)<864e5}catch(e){return false}})();
+ if(CONFIG.GOOGLE_MAPS_API_KEY&&!CONFIG.HARITA_OSM&&!gmOff){
+  window.gm_authFailure=()=>{console.warn("Google Maps yetkilendirme hatası (anahtar kısıtlaması veya faturalandırma). OpenStreetMap'e geçiliyor.");
+   try{localStorage.setItem(GM_OFF,String(Date.now()))}catch(e){}
+   if(!sessionStorage.getItem("miratlas-gm-reload")){try{sessionStorage.setItem("miratlas-gm-reload","1")}catch(e){}location.reload()}};
   try{await new Promise((ok,no)=>{window.__gmReady=ok;load(`https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(CONFIG.GOOGLE_MAPS_API_KEY)}&language=tr&region=TR&callback=__gmReady`).catch(no);setTimeout(()=>no(new Error("zaman aşımı")),15000)})}
   catch(e){console.error("Google Maps yüklenemedi, OpenStreetMap kullanılacak",e)}}
  start();
