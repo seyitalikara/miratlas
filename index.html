@@ -211,6 +211,7 @@ blockquote small{display:block;font:13px Inter,sans-serif;color:var(--mute);marg
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="veri/kisiler.js"></script>
+<script src="veri/evliyalar.js"></script>
 <script src="veri/rotalar.js"></script>
 <script>
 {
@@ -239,7 +240,7 @@ const CONFIG = {
   // Yönetici e-postaları (Firebase Authentication'da oluşturduğunuz kullanıcılar).
   // Birden fazla yönetici için: ["ben@ornek.com", "arkadasim@ornek.com"]
   // Aynı listeyi firestore.rules dosyasına da yazın.
-  ADMIN_EMAILS: ["efsane.seyit.ali@gmail.com"],
+  ADMIN_EMAILS: ["efsane.seyit.ali@gmail.com","drseyitalikara@gmail.com"],
 
   // Demo modunda yönetici şifresi (Firebase yokken)
   DEMO_ADMIN_SIFRE: "admin123",
@@ -251,11 +252,16 @@ const CONFIG = {
 /* =====================================================================
    VERİ: kişiler ve tematik rotalar ayrı dosyalardadır
    veri/kisiler.js  → window.MIRATLAS_KISILER
+   veri/evliyalar.js → aynı listeye eklenen Allah dostları / evliyalar
    veri/rotalar.js  → window.MIRATLAS_ROTALAR
    ===================================================================== */
 const KISILER=Array.isArray(window.MIRATLAS_KISILER)?window.MIRATLAS_KISILER:[];
 const ROTALAR=Array.isArray(window.MIRATLAS_ROTALAR)?window.MIRATLAS_ROTALAR:[];
 const TURLER=["Türbe","Kabir","Kümbet","Anıt mezar","Külliye","Makam","Müze"];
+/* lat/lng alanı olmayan kişiler: listede ve aramada görünür, haritada ve rotalarda yer almaz */
+const KONUMSUZ="Konumu belirsiz";
+const sayi=v=>v===null||v===undefined||v===""?NaN:Number(v);
+const konumlu=p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng);
 /* 81 il → coğrafi bölge */
 const BOLGE=(()=>{const m={},d={
  "Marmara":"İstanbul Edirne Kırklareli Tekirdağ Çanakkale Kocaeli Yalova Sakarya Bilecik Bursa Balıkesir",
@@ -266,8 +272,8 @@ const BOLGE=(()=>{const m={},d={
  "Doğu Anadolu":"Erzurum Erzincan Kars Ardahan Iğdır Ağrı Malatya Elazığ Bingöl Tunceli Muş Bitlis Van Hakkari",
  "Güneydoğu Anadolu":"Gaziantep Adıyaman Kilis Şanlıurfa Diyarbakır Mardin Batman Siirt Şırnak"};
  Object.entries(d).forEach(([b,l])=>l.split(" ").forEach(i=>m[i.toLocaleLowerCase("tr")]=b));return m})();
-const bolgeOf=il=>BOLGE[String(il||"").trim().toLocaleLowerCase("tr")]||"Yurt dışı";
-const BOLGE_SIRA=["Marmara","Ege","Akdeniz","İç Anadolu","Karadeniz","Doğu Anadolu","Güneydoğu Anadolu","Yurt dışı"];
+const bolgeOf=il=>{const k=String(il||"").trim().toLocaleLowerCase("tr");return k?BOLGE[k]||"Yurt dışı":"Bilinmiyor"};
+const BOLGE_SIRA=["Marmara","Ege","Akdeniz","İç Anadolu","Karadeniz","Doğu Anadolu","Güneydoğu Anadolu","Yurt dışı","Bilinmiyor"];
 
 /* ===================== yardımcılar ===================== */
 const $=s=>document.querySelector(s);
@@ -275,6 +281,8 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const ini=n=>String(n||"?").replace(/\(.*?\)/g,"").trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("");
 const safeImg=s=>(typeof s==="string"&&/^(data:image\/(png|jpe?g|webp|gif);base64,[\w+/=]+$|https:\/\/|[\w\-./]+\.(jpe?g|png|webp|gif)$)/i.test(s))?s:"";
 const tr=s=>String(s||"").toLocaleLowerCase("tr");
+/* Arama için sadeleştirme: “Abdülhakîm”, “abdulhakim” yazınca da bulunur */
+const sade=s=>tr(s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/ı/g,"i").replace(/[’‘`´']/g,"").replace(/[-–]/g," ");
 const slug=s=>tr(s).replace(/[çğıöşüâîû]/g,c=>({ç:"c",ğ:"g",ı:"i",ö:"o",ş:"s",ü:"u",â:"a",î:"i",û:"u"}[c])).replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
 const arr=v=>Array.isArray(v)?v.map(String):[];
 function toast(m){const t=$("#toast");t.textContent=m;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",3500)}
@@ -378,16 +386,19 @@ let active=new Set(),activeTur=new Set(),region="",sortBy="ad",query="",current=
 
 const yearOf=p=>{const m=String(p.yil||"").match(/\d{3,4}/);if(m)return+m[0];const c=String(p.yil||"").match(/(\d{1,2})\.\s*yy/);return c?(+c[1]-1)*100+50:9999};
 function norm(p){return{...p,etiket:arr(p.etiket),eserler:arr(p.eserler),savaslar:arr(p.savaslar),ilgili:arr(p.ilgili),
- tur:TURLER.includes(p.tur)?p.tur:"Türbe",bolge:bolgeOf(p.il),yaklasik:!!p.yaklasik}}
+ diger:arr(p.diger),il:String(p.il||""),sehir:String(p.sehir||""),yil:String(p.yil||""),
+ tur:!konumlu(p)?KONUMSUZ:TURLER.includes(p.tur)?p.tur:"Türbe",bolge:bolgeOf(p.il),yaklasik:!!p.yaklasik&&konumlu(p)}}
 function people(){
  if(_pc)return _pc;
  const m=new Map(KISILER.map(p=>[p.id,p]));
  custom.forEach(c=>{if(!c||!c.id)return;if(c.silindi){m.delete(c.id);return}
-  const lat=Number(c.lat),lng=Number(c.lng);if(!isFinite(lat)||!isFinite(lng))return;
-  m.set(c.id,{...(m.get(c.id)||{}),...c,lat,lng})});
+  const lat=sayi(c.lat),lng=sayi(c.lng),y={...(m.get(c.id)||{}),...c};
+  if(Number.isFinite(lat)&&Number.isFinite(lng)){y.lat=lat;y.lng=lng}else{delete y.lat;delete y.lng}
+  m.set(c.id,y)});
  return _pc=[...m.values()].filter(p=>p&&p.ad).map(norm).sort((a,b)=>a.ad.localeCompare(b.ad,"tr"));
 }
 const byId=id=>people().find(p=>p.id===id);
+const yurtIci=p=>p.bolge!=="Yurt dışı"&&p.bolge!=="Bilinmiyor";
 const tags=()=>[...new Set(people().flatMap(p=>p.etiket))].sort((a,b)=>a.localeCompare(b,"tr"));
 
 /* ===================== LİSTE ===================== */
@@ -396,25 +407,25 @@ function renderTags(){
   tags().map(t=>`<button class="chip" data-t="${esc(t)}" aria-pressed="${active.has(t)}">${esc(t)}</button>`).join("");
  const cnt={};people().forEach(p=>cnt[p.tur]=(cnt[p.tur]||0)+1);
  $("#types").innerHTML=`<button class="chip" data-tur="" aria-pressed="${activeTur.size===0}">Hepsi</button>`+
-  TURLER.filter(t=>cnt[t]).map(t=>`<button class="chip" data-tur="${esc(t)}" aria-pressed="${activeTur.has(t)}">${esc(t)} <span class="sub">${cnt[t]}</span></button>`).join("");
+  [...TURLER,KONUMSUZ].filter(t=>cnt[t]).map(t=>`<button class="chip" data-tur="${esc(t)}" aria-pressed="${activeTur.has(t)}">${esc(t)} <span class="sub">${cnt[t]}</span></button>`).join("");
  const rc={};people().forEach(p=>rc[p.bolge]=(rc[p.bolge]||0)+1);const sel=$("#region");
  sel.innerHTML=`<option value="">Tüm bölgeler (${people().length})</option>`+
-  `<option value="TR">Yalnızca Türkiye (${people().filter(p=>p.bolge!=="Yurt dışı").length})</option>`+
+  `<option value="TR">Yalnızca Türkiye (${people().filter(yurtIci).length})</option>`+
   BOLGE_SIRA.filter(b=>rc[b]).map(b=>`<option value="${esc(b)}">${esc(b)} (${rc[b]})</option>`).join("");
  sel.value=region;
 }
 function renderStats(){
- const ps=people(),tr_=ps.filter(p=>p.bolge!=="Yurt dışı");
- $("#stats").innerHTML=`<span><b>${ps.length}</b> kişi</span><span><b>${new Set(tr_.map(p=>p.il)).size}</b> ilde ${tr_.length} mekân</span><span><b>${new Set(ps.filter(p=>p.bolge==="Yurt dışı").map(p=>p.il)).size}</b> yurt dışı şehir</span><span><b>${themes().length}</b> tematik rota</span>`;
+ const ps=people(),yer=ps.filter(konumlu),tr_=yer.filter(yurtIci);
+ $("#stats").innerHTML=`<span><b>${ps.length}</b> kişi</span><span><b>${new Set(tr_.map(p=>p.il)).size}</b> ilde ${tr_.length} mekân</span><span><b>${new Set(yer.filter(p=>p.bolge==="Yurt dışı").map(p=>p.il)).size}</b> yurt dışı şehir</span>${ps.length>yer.length?`<span><b>${ps.length-yer.length}</b> kişinin konumu belirsiz</span>`:""}<span><b>${themes().length}</b> tematik rota</span>`;
 }
 function filtered(){
- const q=tr(query);
+ const q=sade(query).trim();
  const ps=people().filter(p=>(active.size===0||p.etiket.some(t=>active.has(t)))&&(activeTur.size===0||activeTur.has(p.tur))&&
-  (!region||(region==="TR"?p.bolge!=="Yurt dışı":p.bolge===region))&&
-  (!q||tr([p.ad,p.asil,p.sehir,p.il,p.mekan,p.tur,p.bolge,...p.etiket,...p.eserler,...p.ilgili].join(" ")).includes(q)));
+  (!region||(region==="TR"?yurtIci(p):p.bolge===region))&&
+  (!q||sade([p.ad,p.asil,...p.diger,p.sehir,p.il,p.mekan,p.tur,p.bolge,...p.etiket,...p.eserler,...p.ilgili].join(" ")).includes(q)));
  if(sortBy==="il")ps.sort((a,b)=>BOLGE_SIRA.indexOf(a.bolge)-BOLGE_SIRA.indexOf(b.bolge)||a.il.localeCompare(b.il,"tr")||a.ad.localeCompare(b.ad,"tr"));
  if(sortBy==="yil")ps.sort((a,b)=>yearOf(a)-yearOf(b));
- if(sortBy==="yakin"&&me)ps.sort((a,b)=>hav(me,a)-hav(me,b));
+ if(sortBy==="yakin"&&me){const u=p=>konumlu(p)?hav(me,p):Infinity,d=new Map(ps.map(p=>[p,u(p)]));ps.sort((a,b)=>d.get(a)===d.get(b)?0:d.get(a)-d.get(b))}
  return ps;
 }
 function avatar(p){const g=safeImg(p.gorsel);return g?`<img class="av" src="${esc(g)}" alt="">`:`<span class="av">${esc(ini(p.ad))}</span>`}
@@ -425,14 +436,14 @@ function renderList(){
  $("#list").innerHTML=ps.map(p=>{let h="";const g=sortBy==="il"?`${p.bolge} · ${p.il}`:"";
   if(g&&g!==lastGrp){lastGrp=g;h=`<li class="tlabel" style="padding:8px 10px 0">${esc(g)}</li>`}
   return h+`<li><button class="it${current===p.id?" on":""}" data-id="${esc(p.id)}">${avatar(p)}
-  <span><span class="nm">${esc(p.ad)}</span><div class="sub">${esc(p.sehir)} · ${esc(p.yil)}${sortBy==="yakin"&&me?` · <b>${fmtKm(hav(me,p))}</b>`:""}</div>
+  <span><span class="nm">${esc(p.ad)}</span><div class="sub">${[p.sehir||p.il,p.yil].filter(Boolean).map(esc).join(" · ")}${sortBy==="yakin"&&me&&konumlu(p)?` · <b>${fmtKm(hav(me,p))}</b>`:""}</div>
   <div class="mini"><span style="background:light-dark(#fdf1ee,#3a2224);color:var(--coral)">${esc(p.tur)}</span>${p.etiket.map(t=>`<span>${esc(t)}</span>`).join("")}</div></span></button></li>`}).join("")||`<li class="sub" style="padding:16px">Sonuç yok.</li>`;
  const ids=new Set(ps.map(p=>p.id));Object.entries(markers).forEach(([id,mk])=>mk.show(!routeOn&&ids.has(id)));
- return ps;
+ return ps.filter(konumlu);
 }
 function rebuildMarkers(){
  Object.values(markers).forEach(m=>m.remove());markers={};
- people().forEach(p=>markers[p.id]=map.marker(p,()=>openDetail(p.id)));
+ people().filter(konumlu).forEach(p=>markers[p.id]=map.marker(p,()=>openDetail(p.id)));
  if(current&&markers[current])markers[current].setOn(true);
 }
 function refreshAll(){_pc=null;renderTags();renderStats();rebuildMarkers();renderList();fillCities();renderThemes();renderPlanBadge();if(routeOn)renderRoute()}
@@ -446,7 +457,7 @@ const gmName=t=>`https://www.google.com/maps/search/?api=1&query=${encodeURIComp
 function openDetail(id){
  const p=byId(id);if(!p)return;
  if(current&&markers[current])markers[current].setOn(false);
- current=id;markers[id]?.setOn(true);if(!routeOn)map.fly(p.lat,p.lng,15);
+ current=id;markers[id]?.setOn(true);const yer=konumlu(p);if(yer&&!routeOn)map.fly(p.lat,p.lng,15);
  document.querySelectorAll("#list .it").forEach(b=>b.classList.toggle("on",b.dataset.id===id));
  const g=safeImg(p.gorsel);
  $("#dbox").innerHTML=`<button class="x" data-close="detail" aria-label="Kapat">×</button>
@@ -455,9 +466,9 @@ function openDetail(id){
   <div class="hd">
    <div class="mini"><span class="tag-tur">${esc(p.tur)}</span>${p.etiket.map(t=>`<span>${esc(t)}</span>`).join("")}</div>
    <h2 id="dname" style="margin-top:8px">${esc(p.ad)}</h2>
-   ${p.asil?`<div class="when">Asıl adı: ${esc(p.asil)}</div>`:""}<div class="when">${esc(p.yil)}</div>
-   <div style="margin-top:12px;font-weight:500">${esc(p.mekan)}<br><span class="sub">${esc(p.sehir)} · ${esc(p.bolge)}</span></div>
-   <div class="row" style="margin-top:12px"><button class="btn" id="planAdd" style="min-height:40px">${inPlan(p.id)?"✓ Rotamda":"+ Rotama ekle"}</button></div>
+   ${p.asil?`<div class="when">Asıl adı: ${esc(p.asil)}</div>`:""}${p.diger.length?`<div class="when">Diğer yazılışları: ${p.diger.map(esc).join(", ")}</div>`:""}<div class="when">${esc(p.yil)}</div>
+   <div style="margin-top:12px;font-weight:500">${p.mekan?esc(p.mekan)+"<br>":""}<span class="sub">${[p.sehir||p.il,p.bolge].filter(Boolean).map(esc).join(" · ")}</span></div>
+   ${yer?`<div class="row" style="margin-top:12px"><button class="btn" id="planAdd" style="min-height:40px">${inPlan(p.id)?"✓ Rotamda":"+ Rotama ekle"}</button></div>`:""}
    ${p.soz?`<blockquote>“${esc(p.soz)}”${p.sozNot?`<small>${esc(p.sozNot)}</small>`:""}</blockquote>`:""}
   </div>
  </div>
@@ -470,10 +481,11 @@ function openDetail(id){
    ${near(p).length?`<h3>Yakındaki diğer mekânlar</h3><ul>${near(p).map(([q,d])=>`<li><a href="#${esc(q.id)}" data-go="${esc(q.id)}">${esc(q.ad)}</a> <span class="sub">· ${esc(q.tur)} · ${fmtKm(d)}</span></li>`).join("")}</ul>`:""}
   </div>
   <div>
-   <h3>Konum</h3><div class="mapbox" id="dmap"></div>
+   ${yer?`<h3>Konum</h3><div class="mapbox" id="dmap"></div>
    ${p.yaklasik?`<div class="warn">Bu konum yaklaşıktır. Gitmeden önce “Adıyla ara” bağlantısıyla doğrulayın; doğru konumu biliyorsanız fotoğraf notunda belirtebilirsiniz.</div>`:""}
    <div class="links"><a href="${gm(p)}" target="_blank" rel="noopener">Google Maps'te aç</a><a href="${gmDir(p)}" target="_blank" rel="noopener">Yol tarifi</a><a href="${gmName(p.mekan+", "+p.sehir)}" target="_blank" rel="noopener">Adıyla ara</a></div>
-   <h3>Sokak Görünümü</h3><div id="sv"></div>
+   <h3>Sokak Görünümü</h3><div id="sv"></div>`:`<h3>Konum</h3><div class="warn">${p.mekan?"Bu kabrin haritadaki yeri henüz doğrulanmadı":"Kabrinin yeri bilinmiyor veya doğrulanamadı"}; bu yüzden haritada gösterilmiyor. Yerini biliyorsanız <b>Kişi öner</b> düğmesiyle bildirebilirsiniz.</div>
+   <div class="links"><a href="${gmName([p.ad.replace(/\(.*?\)/g,"").trim()+" türbesi",p.sehir||p.il].filter(Boolean).join(", "))}" target="_blank" rel="noopener">Google Maps'te adıyla ara</a></div>`}
   </div>
  </div>
  <h3 style="font-size:22px;color:var(--cobalt);padding:0 24px 8px">Ziyaretçi fotoğrafları</h3>
@@ -486,10 +498,10 @@ function openDetail(id){
   <div class="full"><button class="btn">Fotoğrafı gönder</button></div>
  </form>`;
  openModal("detail");
- const dm=makeMap($("#dmap"),{lat:p.lat,lng:p.lng,zoom:16});dm.marker(p).setOn(true);setTimeout(()=>dm.resize(),60);
- streetView(p);renderGallery();
+ if(yer){const dm=makeMap($("#dmap"),{lat:p.lat,lng:p.lng,zoom:16});dm.marker(p).setOn(true);setTimeout(()=>dm.resize(),60);streetView(p)}
+ renderGallery();
  $("#share").addEventListener("submit",e=>sendPhoto(e,p));
- $("#planAdd").onclick=e=>{togglePlan(p.id);e.target.textContent=inPlan(p.id)?"✓ Rotamda":"+ Rotama ekle"};
+ if(yer)$("#planAdd").onclick=e=>{togglePlan(p.id);e.target.textContent=inPlan(p.id)?"✓ Rotamda":"+ Rotama ekle"};
  $("#dbox").querySelectorAll("[data-go]").forEach(a=>a.onclick=e=>{e.preventDefault();openDetail(a.dataset.go)});
  try{history.replaceState(null,"","#"+id)}catch(e){}
 }
@@ -519,8 +531,8 @@ async function sendPhoto(e,p){
 /* ===================== ROTA MODU ===================== */
 let rmode="tema",themeId="",travel="auto",routeTok=0;
 const ROUTE_CACHE={};
-function near(p,maxKm=15,n=5){return people().filter(q=>q.id!==p.id).map(q=>[q,hav(p,q)]).filter(([,d])=>d<=maxKm).sort((a,b)=>a[1]-b[1]).slice(0,n)}
-function cityGroups(){const g={};people().forEach(p=>{const k=p.il||"Diğer";(g[k]=g[k]||[]).push(p)});return g}
+function near(p,maxKm=15,n=5){return !konumlu(p)?[]:people().filter(q=>q.id!==p.id&&konumlu(q)).map(q=>[q,hav(p,q)]).filter(([,d])=>d<=maxKm).sort((a,b)=>a[1]-b[1]).slice(0,n)}
+function cityGroups(){const g={};people().filter(konumlu).forEach(p=>{const k=p.il||"Diğer";(g[k]=g[k]||[]).push(p)});return g}
 function fillCities(){
  const g=cityGroups(),sel=$("#city"),cur=sel.value;
  const ks=Object.keys(g).filter(k=>g[k].length>1).sort((a,b)=>{const ba=bolgeOf(a),bb=bolgeOf(b);return BOLGE_SIRA.indexOf(ba)-BOLGE_SIRA.indexOf(bb)||g[b].length-g[a].length||a.localeCompare(b,"tr")});
@@ -530,7 +542,7 @@ function fillCities(){
  if(ks.includes(cur))sel.value=cur;
 }
 /* Tematik rotalar: yalnızca en az iki durağı mevcut olanlar */
-function themes(){return ROTALAR.map(t=>({...t,ps:(t.duraklar||[]).map(byId).filter(Boolean)})).filter(t=>t.ps.length>1)}
+function themes(){return ROTALAR.map(t=>({...t,ps:(t.duraklar||[]).map(byId).filter(p=>p&&konumlu(p))})).filter(t=>t.ps.length>1)}
 function renderThemes(){
  const ts=themes();if(!themeId&&ts[0])themeId=ts[0].id;
  $("#themes").innerHTML=ts.map(t=>`<button class="theme" data-th="${esc(t.id)}" aria-pressed="${t.id===themeId}"><div class="tt">${esc(t.ad)}</div>
@@ -540,9 +552,10 @@ function renderThemes(){
 const PLAN_KEY="miratlas-plan-v1";
 let plan=(()=>{try{return JSON.parse(localStorage.getItem(PLAN_KEY))||[]}catch(e){return[]}})();
 const savePlan=()=>{try{localStorage.setItem(PLAN_KEY,JSON.stringify(plan))}catch(e){}renderPlanBadge()};
+const planKisi=()=>plan.map(byId).filter(p=>p&&konumlu(p));
 const inPlan=id=>plan.includes(id);
 function togglePlan(id){if(inPlan(id)){plan=plan.filter(x=>x!==id);toast("Rotanızdan çıkarıldı.")}else{plan.push(id);toast(`Rotanıza eklendi (${plan.length} durak).`)}savePlan();if(routeOn&&rmode==="plan")renderRoute()}
-function renderPlanBadge(){const n=plan.filter(byId).length,b=$("#planBadge");b.hidden=!n;b.textContent=n;$("#planN").textContent=n?`(${n})`:""}
+function renderPlanBadge(){const n=planKisi().length,b=$("#planBadge");b.hidden=!n;b.textContent=n;$("#planN").textContent=n?`(${n})`:""}
 
 /* En yakın komşu + 2-opt iyileştirmesi ile kısa sıralama */
 function order(ps,start){
@@ -550,15 +563,17 @@ function order(ps,start){
  let rest=ps.slice(),out=[],cur=start||rest.reduce((a,b)=>a.lng<b.lng?a:b);
  if(!start){out.push(cur);rest=rest.filter(x=>x!==cur)}
  while(rest.length){let bi=0;rest.forEach((x,i)=>{if(hav(cur,x)<hav(cur,rest[bi]))bi=i});cur=rest.splice(bi,1)[0];out.push(cur)}
- const all=start?[start,...out]:out,len=a=>a.slice(1).reduce((s,x,i)=>s+hav(a[i],x),0);
- let best=all,imp=true,guard=0;
- while(imp&&guard++<200){imp=false;for(let i=1;i<best.length-2;i++)for(let k=i+1;k<best.length;k++){const t=[...best.slice(0,i),...best.slice(i,k+1).reverse(),...best.slice(k+1)];if(len(t)<len(best)-1e-6){best=t;imp=true}}}
+ /* 2-opt: yalnızca değişen iki kenarın farkına bakılır; yüzden fazla durakta da hızlıdır */
+ const best=start?[start,...out]:out,N=best.length;let imp=true,guard=0;
+ while(imp&&guard++<60){imp=false;for(let i=1;i<N-1;i++)for(let k=i+1;k<N;k++){
+  const a=best[i-1],b=best[i],c=best[k],d=best[k+1],fark=hav(a,c)-hav(a,b)+(d?hav(b,d)-hav(c,d):0);
+  if(fark<-1e-6){for(let x=i,y=k;x<y;x++,y--){const t=best[x];best[x]=best[y];best[y]=t}imp=true}}}
  return start?best.slice(1):best;
 }
 function currentStops(){
  if(rmode==="tema"){const t=themes().find(x=>x.id===themeId);if(!t)return{ps:[],t:null};return{ps:t.sirala?order(t.ps,me):t.ps,t}}
  if(rmode==="sehir")return{ps:order(cityGroups()[$("#city").value]||[],me),t:null};
- return{ps:plan.map(byId).filter(Boolean),t:null};
+ return{ps:planKisi(),t:null};
 }
 /* Yol rotası: OSRM (OpenStreetMap, anahtar gerektirmez). Hata olursa kuş uçuşu gösterilir. */
 async function roadRoute(pts,mode){
@@ -645,10 +660,10 @@ function formHTML(p,pub){
   <div class="full"><div style="font-size:14px;font-weight:500;margin-bottom:4px">Etiketler</div>
    <div class="tagpick">${ts.map(t=>`<label class="chip" style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="tg" value="${esc(t)}" style="width:auto" ${et.includes(t)?"checked":""}>${esc(t)}</label>`).join("")}</div>
    <input name="yeniEtiket" maxlength="120" placeholder="Yeni etiketler (virgülle ayırın): Hattat, Tarihçi" style="margin-top:8px"></div>
-  <label>Mezar / türbe / müze adı *<input name="mekan" required maxlength="200" value="${esc(p.mekan)}"></label>
+  <label>Mezar / türbe / müze adı ${pub?"*":""}<input name="mekan" ${pub?"required":""} maxlength="200" value="${esc(p.mekan)}"></label>
   <label>Mekân türü<select name="tur">${TURLER.map(t=>`<option ${(p.tur||"Türbe")===t?"selected":""}>${t}</option>`).join("")}</select></label>
   <label class="full">Adres / semt<input name="sehir" maxlength="200" value="${esc(p.sehir)}"></label>
-  <div class="full"><div style="font-size:14px;font-weight:500;margin-bottom:4px">Konum * <span class="sub">— haritaya tıklayın veya Google Maps'ten kopyaladığınız koordinatı yapıştırın</span></div>
+  <div class="full"><div style="font-size:14px;font-weight:500;margin-bottom:4px">Konum ${pub?"*":""} <span class="sub">— haritaya tıklayın veya Google Maps'ten kopyaladığınız koordinatı yapıştırın${pub?"":"; kabrin yeri bilinmiyorsa boş bırakın"}</span></div>
    <div class="pick"></div>
    <input name="ll" placeholder="41.0152, 28.9593" style="margin-top:8px" value="${p.lat!=null?esc(p.lat+", "+p.lng):""}"></div>
   <label class="full">Mezar fotoğrafı ${safeImg(p.gorsel)?`<span class="sub">(mevcut fotoğraf korunur; yenisini seçerseniz değişir)</span>`:""}<input name="foto" type="file" accept="image/*"></label>
@@ -671,8 +686,8 @@ function bindForm(root,p,onSave){
  pm.onClick(setLL);
  f.ll.addEventListener("change",()=>{const m=f.ll.value.match(LL);if(m){setLL(+m[1],+m[2]);pm.fly(+m[1],+m[2],16)}});
  f.addEventListener("submit",async e=>{e.preventDefault();
-  const m=f.ll.value.match(LL);if(!m){toast("Lütfen konumu haritadan seçin.");return}
-  const lat=+m[1],lng=+m[2];if(Math.abs(lat)>90||Math.abs(lng)>180){toast("Koordinat geçersiz.");return}
+  const m=f.ll.value.match(LL),bos=!f.gonderen&&!f.ll.value.trim();if(!m&&!bos){toast(f.gonderen?"Lütfen konumu haritadan seçin.":"Koordinat okunamadı. Konum bilinmiyorsa alanı boş bırakın.");return}
+  const lat=bos?null:+m[1],lng=bos?null:+m[2];if(Math.abs(lat)>90||Math.abs(lng)>180){toast("Koordinat geçersiz.");return}
   const lines=v=>v.split("\n").map(x=>clip(x,300)).filter(Boolean).slice(0,30);
   const et=[...new Set([...f.querySelectorAll("[name=tg]:checked")].map(x=>x.value).concat(f.yeniEtiket.value.split(",")).map(x=>clip(x,40)).filter(Boolean))].slice(0,10);
   const b=f.querySelector("[type=submit]"),old=b.textContent;b.disabled=true;b.textContent="Kaydediliyor…";
@@ -763,7 +778,7 @@ function tabForm(){
 }
 function tabPeople(){
  const el=$("#atab");
- el.innerHTML=`<ul class="plist" style="list-style:none;padding:0;margin:0">${people().map(p=>`<li><span class="row">${avatar(p)}<span><b>${esc(p.ad)}</b><div class="sub">${esc(p.il)} · ${esc(p.mekan)}</div></span></span>
+ el.innerHTML=`<ul class="plist" style="list-style:none;padding:0;margin:0">${people().map(p=>`<li><span class="row">${avatar(p)}<span><b>${esc(p.ad)}</b><div class="sub">${[p.il,p.mekan||KONUMSUZ].filter(Boolean).map(esc).join(" · ")}</div></span></span>
   <span class="row"><button class="btn ghost" data-ed="${esc(p.id)}">Düzenle</button><button class="btn red" data-rm="${esc(p.id)}">Sil</button></span></li>`).join("")}</ul>`;
  el.onclick=e=>{const t=e.target.closest("button");if(!t)return;
   if(t.dataset.ed){resetForm();editing=t.dataset.ed;atab="form";renderAdmin()}
@@ -799,7 +814,7 @@ function bind(){
  document.querySelector(".seg").addEventListener("click",e=>{const b=e.target.closest("[data-rm]");if(b){rmode=b.dataset.rm;renderRoute()}});
  $("#themes").addEventListener("click",e=>{const b=e.target.closest("[data-th]");if(b){themeId=b.dataset.th;renderRoute()}});
  $("#travel").onchange=e=>{travel=e.target.value;renderRoute()};
- $("#planSort").onclick=()=>{plan=order(plan.map(byId).filter(Boolean),me).map(p=>p.id);savePlan();renderRoute();toast("Duraklar en kısa sıraya dizildi.")};
+ $("#planSort").onclick=()=>{plan=order(planKisi(),me).map(p=>p.id);savePlan();renderRoute();toast("Duraklar en kısa sıraya dizildi.")};
  $("#planClear").onclick=e=>sure(e.target,()=>{plan=[];savePlan();renderRoute();e.target.textContent="Temizle";delete e.target.dataset.sure});
  $("#planShare").onclick=()=>{if(!plan.length){toast("Önce rotanıza durak ekleyin.");return}shareRoute()};
  $("#routeBtn").onclick=()=>setRoute(!routeOn);
