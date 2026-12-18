@@ -53,3 +53,5 @@ Tüm ayarlar `index.html` dosyasının başındaki `CONFIG` bölümündedir:
 - `evliyalar.js` konumlarının bir bölümü © OpenStreetMap katkıcılarından (ODbL) alınmıştır.
 - `yaklasik: true` olan kayıtların koordinatları ilçe/semt düzeyinde yaklaşıktır; ziyaret öncesinde doğrulanması önerilir. Doğrulanan kayıtlarda bu alanı silebilirsiniz.
 - Firebase yapılandırması ve kısıtlanmış Google Maps anahtarı herkese açık olacak şekilde tasarlanmıştır. Güvenliği Firestore kuralları ve anahtarın alan adı kısıtlaması sağlar.
+
+giriş linki: https://seyitalikara.github.io/miratlas/
